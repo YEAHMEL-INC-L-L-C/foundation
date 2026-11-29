@@ -54,8 +54,10 @@ const tracks = TRACKS.filter((t) => t.title).map((t, i) => ({ ...t, accent: t.ac
 // Cut-out layers of the ZEAL cover, from ./art/:
 //   art/Full_Canvas/  cover-sized transparent layers, each piece in place:
 //                     stacked, they rebuild the cover in the hero.
-//   art/Cropped/      the same pieces trimmed: used on the stage.
-//   art/PREVIEW.jpg   the composed cover, shown if there are no layers.
+//   art/Cropped/      the same pieces trimmed: used on the stage, and in the
+//                     collage for pieces whose full-canvas file isn't
+//                     exactly cover-sized (some exports include overhang).
+// (art/PREVIEW.jpg, a contact sheet of the layers, isn't used.)
 // Pieces are matched to the names below ignoring case, spaces and dashes
 // (so "Piece of Sky 2.png" is PIECE_OF_SKY_2); files with other names are
 // still used, as extra collage layers or extra stage cut-outs. Loose files
@@ -66,14 +68,16 @@ const tracks = TRACKS.filter((t) => t.title).map((t, i) => ({ ...t, accent: t.ac
 const ART_DIR = './art/';
 const ART_EXTS = ['png', 'webp', 'jpg', 'jpeg'];
 const ART_LAYERS = [
-  { key: 'PIECE_OF_SKY', alias: 'sky-1', role: 'sky' },
-  { key: 'PIECE_OF_SKY_2', alias: 'sky-2', role: 'sky' },
-  { key: 'PIECE_OF_SKY_3', alias: 'sky-3', role: 'sky' },
-  { key: 'PIECE_OF_SKY_4', alias: 'plaster-edge', role: 'sky' },
-  { key: 'BLUE_WAVE', alias: 'swirls', role: 'sky' },
-  { key: 'WATER_WAVE', alias: 'fireworks-wave', role: 'sky' },
+  { key: 'BACKGROUND', alias: 'background', role: 'background' },
+  { key: 'BACKGROUND_2', alias: 'background-2', role: 'background' },
+  { key: 'PIECE_OF_SKY_3', alias: 'sky-3', role: 'sky' }, // cloudy sky, top left
+  { key: 'PIECE_OF_SKY', alias: 'sky-1', role: 'sky' }, // blue sky, top centre
+  { key: 'PIECE_OF_SKY_2', alias: 'sky-2', role: 'sky' }, // clouds and blue, top right
+  { key: 'PIECE_OF_SKY_4', alias: 'swirls', role: 'sky' }, // blue wave swirls, top left
+  { key: 'BLUE_WAVE', alias: 'fireworks-wave', role: 'sky' }, // torn fireworks and wave strip, left
+  { key: 'WATER_WAVE', alias: 'plaster-edge', role: 'sky' }, // torn rope/plaster edge, right
   { key: 'CARDS', alias: 'cards-a', role: 'piece' },
-  { key: 'CARDS_2', alias: 'cards-b', role: 'piece', inCollage: false },
+  { key: 'CARDS_2', alias: 'cards-b', role: 'piece' },
   { key: 'CLOUDS', alias: 'clouds-etched', role: 'piece' },
   { key: 'MUSHROOMS', alias: 'mushrooms', role: 'stamp' },
   { key: 'FLOWERS', alias: 'lilies', role: 'piece' },
@@ -89,11 +93,20 @@ const ART_LAYERS = [
 ];
 const STAMPS = ['TOUNGE', 'WORLD_ON_FIRE', 'MUSHROOMS'];
 const INK_PIECES = ['CROWN', 'CROSS', 'HANDS', 'BULLETS', 'CARDS_2', 'CLOUDS', 'FLOWERS'];
-const SKY_PIECES = ['PIECE_OF_SKY', 'PIECE_OF_SKY_2', 'PIECE_OF_SKY_3', 'PIECE_OF_SKY_4', 'WATER_WAVE', 'BLUE_WAVE'];
+const SKY_PIECES = ['PIECE_OF_SKY', 'PIECE_OF_SKY_2', 'PIECE_OF_SKY_3', 'PIECE_OF_SKY_4', 'BLUE_WAVE', 'WATER_WAVE'];
 // Other spellings that mean the same piece.
-const ART_SYNONYMS = { TONGUE: 'TOUNGE', MOUTH: 'TOUNGE', LILIES: 'FLOWERS', GLOBE: 'WORLD_ON_FIRE', SWIRLS: 'BLUE_WAVE' };
+const ART_SYNONYMS = {
+  TONGUE: 'TOUNGE',
+  MOUTH: 'TOUNGE',
+  LILIES: 'FLOWERS',
+  GLOBE: 'WORLD_ON_FIRE',
+  SWIRLS: 'PIECE_OF_SKY_4',
+  EXPLICIT_LOGO: 'PARENTAL_ADVISORY',
+  EXPLICIT: 'PARENTAL_ADVISORY',
+};
 /** key -> { img, sprite, opaque, full } for each layer that loaded. */
 const art = {};
+const COLLAGE_ONLY = new Set(['BACKGROUND', 'BACKGROUND_2', 'PARENTAL_ADVISORY']);
 /** Keys of cropped pieces with names outside ART_LAYERS, used as extra cut-outs. */
 const extraPieces = [];
 
@@ -377,15 +390,15 @@ function artKey(path) {
  * the preview. Without a server list, it builds candidate paths to probe.
  */
 function indexArt(files) {
-  const index = { full: {}, cropped: {}, loose: {}, preview: null };
+  const index = { full: {}, cropped: {}, loose: {} };
   if (files) {
     for (const path of files) {
       if (!isImage(path)) continue;
       const parts = path.split('/');
       const folder = parts.length > 1 ? parts[0].toLowerCase().replace(/[\s-]+/g, '_') : '';
       const key = artKey(path);
-      if (!folder && key === 'PREVIEW') index.preview = path;
-      else if (folder === 'full_canvas') index.full[key] ??= path;
+      if (!folder && key === 'PREVIEW') continue; // a contact sheet, not the cover
+      if (folder === 'full_canvas') index.full[key] ??= path;
       else if (folder === 'cropped') index.cropped[key] ??= path;
       else if (!folder) index.loose[key] ??= path;
     }
@@ -397,7 +410,6 @@ function indexArt(files) {
     index.cropped[key] = [`Cropped/${key}.png`, `Cropped/${key}.webp`, `Cropped/${key}.jpg`];
     index.loose[key] = [`${key}.png`, `${key}.jpg`, `${key}.webp`, `${alias}.webp`, `${alias}.png`];
   }
-  index.preview = ['PREVIEW.jpg'];
   return { index, probe: true };
 }
 
@@ -465,19 +477,53 @@ async function loadPiece(key, index) {
     }
   }
   return {
-    img: full ? full.img : cropped.img,
-    full: Boolean(full),
-    opaque: isJpeg((full || cropped).path),
+    fullImg: full ? full.img : null,
+    fullOpaque: full ? isJpeg(full.path) : false,
     sprite,
     spriteOpaque: isJpeg((cropped || full).path),
   };
 }
 
-function addToCollage(collage, entry, alias) {
-  const el = entry.img.cloneNode();
+const imgSize = (im) => [im.naturalWidth || im.width, im.naturalHeight || im.height];
+
+/** The cover's canvas size: the most common square size among the full-canvas layers. */
+function coverCanvasSize() {
+  const counts = new Map();
+  for (const entry of Object.values(art)) {
+    if (!entry.fullImg) continue;
+    const [w, h] = imgSize(entry.fullImg);
+    if (w === h) counts.set(w, (counts.get(w) || 0) + 1);
+  }
+  let best = 0;
+  let bestCount = 0;
+  for (const [size, n] of counts) if (n > bestCount) [best, bestCount] = [size, n];
+  return best;
+}
+
+/**
+ * Add a layer to the hero collage. A full-canvas layer of exactly the cover's
+ * size is stacked in place. Otherwise (a cropped piece, or a full-canvas
+ * export with overhang, which can't be aligned from its size) the cropped
+ * piece is positioned by hand, which needs a known piece.
+ */
+function addToCollage(collage, key, entry, z, canvasSize) {
+  const [fw, fh] = entry.fullImg ? imgSize(entry.fullImg) : [0, 0];
+  const exact = entry.fullImg && canvasSize && Math.abs(fw - canvasSize) <= 2 && Math.abs(fh - canvasSize) <= 2;
+  let el;
+  if (exact) {
+    el = entry.fullImg.cloneNode();
+    el.className = `layer full${entry.fullOpaque ? ' opaque' : ''}`;
+  } else {
+    const layer = ART_LAYERS.find((l) => l.key === key);
+    if (!layer) return false;
+    const s = entry.sprite;
+    el = s instanceof HTMLCanvasElement ? Object.assign(new Image(), { src: s.toDataURL('image/png') }) : s.cloneNode();
+    el.className = `layer k-${key}${entry.spriteOpaque ? ' opaque' : ''}`;
+  }
   el.alt = '';
-  el.className = `layer${alias ? ` l-${alias}` : ''}${entry.full ? ' full' : ''}${entry.opaque ? ' opaque' : ''}`;
+  el.style.zIndex = String(z);
   collage.appendChild(el);
+  return true;
 }
 
 async function loadArt() {
@@ -488,34 +534,31 @@ async function loadArt() {
 
   const loaded = await Promise.all(ART_LAYERS.map((layer) => loadPiece(layer.key, index)));
   loaded.forEach((entry, i) => {
-    if (!entry) return;
-    const layer = ART_LAYERS[i];
-    art[layer.key] = entry;
-    // Cropped-only pieces need a hand-set position, which only known pieces have.
-    if (layer.inCollage !== false && (entry.full || layer.alias)) addToCollage(collage, entry, entry.full ? null : layer.alias);
+    if (entry) art[ART_LAYERS[i].key] = entry;
   });
 
-  // Files with other names: extra full-canvas layers join the collage,
-  // extra cropped pieces join the stage cut-outs.
+  // Files with other names: extra cropped pieces join the stage cut-outs,
+  // extra cover-sized layers join the collage.
+  const extras = [];
   if (!probe) {
-    const extras = new Set([...Object.keys(index.full), ...Object.keys(index.cropped)].filter((k) => !known.has(k)));
-    for (const key of [...extras].sort()) {
+    const names = new Set([...Object.keys(index.full), ...Object.keys(index.cropped)].filter((k) => !known.has(k)));
+    for (const key of [...names].sort()) {
       const entry = await loadPiece(key, index);
       if (!entry) continue;
       art[key] = entry;
+      extras.push(key);
       extraPieces.push(key);
-      if (entry.full) addToCollage(collage, entry, null);
     }
   }
 
-  const layers = collage.childElementCount;
-  if (layers >= 3) {
-    $('cover').classList.add('has-collage');
-  } else if (!$('cover').classList.contains('has-art')) {
-    // No layers to build from: show the composed preview if there is one.
-    const preview = await loadFirst(index.preview);
-    if (preview) coverImg.src = artUrl(preview.path);
+  // Stack back to front, in the order of ART_LAYERS, then the extras.
+  const canvasSize = coverCanvasSize();
+  let z = 1;
+  let placed = 0;
+  for (const key of [...ART_LAYERS.map((l) => l.key), ...extras]) {
+    if (art[key] && addToCollage(collage, key, art[key], z++, canvasSize)) placed++;
   }
+  if (placed >= 3) $('cover').classList.add('has-collage');
 }
 
 /** Draw a cover layer centred at (cx, cy), `h` tall (shrunk to fit maxW). */
@@ -541,7 +584,7 @@ function drawArt(key, cx, cy, h, { rot = 0, alpha = 1, maxW = Infinity } = {}) {
 }
 
 // Cover art: zeal-cover.jpg when it exists; otherwise the collage built from
-// the layers, then art/PREVIEW.jpg, then the cut-out labels.
+// the layers, then the cut-out labels.
 const coverImg = $('coverImg');
 coverImg.addEventListener('load', () => {
   coverImg.hidden = false;
@@ -741,7 +784,7 @@ function drawBars(t, accent, clear = true) {
     const sp = art[k] && art[k].sprite;
     return sp && (sp.naturalWidth || sp.width) > 1.6 * (sp.naturalHeight || sp.height);
   };
-  const topWave = ['WATER_WAVE', 'BLUE_WAVE'].find(wide);
+  const topWave = ['PIECE_OF_SKY_4', 'BLUE_WAVE', 'WATER_WAVE'].find(wide);
   if (topWave) drawArt(topWave, W / 2, H * 0.08, H * 0.2, { maxW: W, alpha: 0.9 });
   const count = W < 700 ? 28 : 48;
   const gap = W * 0.006;
@@ -909,7 +952,7 @@ function drawCuts(t, accent, dim = false) {
   // The cover's own cut-outs join on each beat: one focal stamp (tongue,
   // world on fire, mushrooms) and one ink piece.
   const stamps = STAMPS.filter((k) => art[k]);
-  const inks = [...INK_PIECES, ...extraPieces].filter((k) => art[k]);
+  const inks = [...INK_PIECES, ...extraPieces].filter((k) => art[k] && !COLLAGE_ONLY.has(k));
   const place = (key, size) => {
     const h = H * size * (1 + 0.06 * level.bass + 0.05 * beatPulse);
     drawArt(key, W * (0.2 + r() * 0.6), H * (0.25 + r() * 0.5), h, { rot: (r() - 0.5) * 0.4, alpha: dim ? 0.6 : 1, maxW: W * 0.6 });

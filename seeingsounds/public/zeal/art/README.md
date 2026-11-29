@@ -6,15 +6,18 @@ add them on the machine you deploy from, then deploy. Anything missing is
 skipped.
 
     public/zeal/art/
-      PREVIEW.jpg        the composed cover; shown if there are no layers
+      PREVIEW.jpg        contact sheet of the layers (not used by the page)
       README.txt         your notes (not used by the page)
       Full_Canvas/       cover-sized transparent layers, each piece in place
       Cropped/           the same pieces trimmed to their edges
 
-- **Full_Canvas/** layers are stacked in the hero to rebuild the cover.
+- **Full_Canvas/** layers that are exactly the cover's size (the most
+  common square size, 2100 x 2100 for ZEAL) are stacked in the hero in place.
+- Full-canvas files of any other size (exports that include the part of a
+  piece hanging off the cover) can't be aligned from their size, so the
+  **Cropped/** version of that piece is placed by hand to match the cover.
 - **Cropped/** pieces are drawn on the stage. A piece with only a
-  full-canvas layer is trimmed in the browser instead; a piece with only a
-  cropped file is placed in the collage by hand.
+  full-canvas layer is trimmed in the browser instead.
 - `zeal-cover.jpg` in public/zeal/, if present, is shown instead of both.
 
 Pieces are recognised by name, ignoring case, spaces and dashes
@@ -28,10 +31,13 @@ Pieces are recognised by name, ignoring case, spaces and dashes
 | MUSHROOMS | coloured mushrooms | stamp in cuts |
 | CROSS, HANDS, BULLETS | ink pieces | cut-outs in cuts |
 | CARDS, CARDS_2, CLOUDS, FLOWERS | cards, etched cloud, lilies | cut-outs in cuts |
-| PIECE_OF_SKY, _2, _3, _4 | torn sky pieces | drift behind particles |
-| WATER_WAVE, BLUE_WAVE | wave pieces | drift behind particles; top border for bars if wide |
+| PIECE_OF_SKY, _2, _3 | torn sky pieces | drift behind particles |
+| PIECE_OF_SKY_4 | blue wave swirls | drifts; top border for bars |
+| BLUE_WAVE | torn fireworks and wave strip | drifts behind particles |
+| WATER_WAVE | torn rope / plaster edge | drifts behind particles |
 | ROSES, ROSES_2 | torn rose strips | the border the bars rise from |
-| PARENTAL_ADVISORY | label | collage only |
+| EXPLICIT_LOGO (or PARENTAL_ADVISORY) | Parental Advisory label | collage only |
+| BACKGROUND, BACKGROUND_2 | background layers | collage only |
 
 Files with other names are still used: extra Full_Canvas layers join the
 collage and extra Cropped pieces join the stage cut-outs. JPGs have no
