@@ -106,6 +106,21 @@ async def visual(request: Request, fps: int = Query(visual_engine.DEFAULT_FPS, g
     return await run_in_threadpool(visual_engine.visual_report, mono, sr, fps)
 
 
+ART_EXTENSIONS = {".png", ".webp", ".jpg", ".jpeg"}
+
+
+@app.get("/zeal/art/manifest.json")
+def zeal_art_manifest():
+    """List the ZEAL cover layers present, so the page requests only those."""
+    folder = DIST_DIR / "zeal" / "art"
+    files = (
+        sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in ART_EXTENSIONS)
+        if folder.is_dir()
+        else []
+    )
+    return JSONResponse({"files": files}, headers={"Cache-Control": "no-cache"})
+
+
 @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
 def api_not_found(rest: str):
     return _error(404, "Not found.")

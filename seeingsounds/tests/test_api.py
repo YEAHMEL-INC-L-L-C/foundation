@@ -142,3 +142,19 @@ def test_stereo_24bit_wav(client, snapshot):
 
 def test_no_upload_limit_by_default():
     assert main.MAX_BODY_BYTES == 0
+
+
+def test_zeal_art_manifest_lists_only_images(client, tmp_path, monkeypatch):
+    art = tmp_path / "zeal" / "art"
+    art.mkdir(parents=True)
+    for name in ("CROWN.png", "TOUNGE.jpg", "sky-1.webp", "README.md", "notes.txt"):
+        (art / name).write_bytes(b"x")
+    monkeypatch.setattr(main, "DIST_DIR", tmp_path)
+    res = client.get("/zeal/art/manifest.json")
+    assert res.status_code == 200
+    assert res.json() == {"files": ["CROWN.png", "TOUNGE.jpg", "sky-1.webp"]}
+
+
+def test_zeal_art_manifest_without_folder(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DIST_DIR", tmp_path)
+    assert client.get("/zeal/art/manifest.json").json() == {"files": []}
