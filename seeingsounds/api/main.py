@@ -111,14 +111,21 @@ ART_EXTENSIONS = {".png", ".webp", ".jpg", ".jpeg"}
 
 @app.get("/zeal/art/manifest.json")
 def zeal_art_manifest():
-    """List the ZEAL cover layers present, so the page requests only those."""
+    """List the ZEAL cover images present (including Cropped/ and Full_Canvas/),
+    as paths relative to the art folder, so the page requests only those."""
     folder = DIST_DIR / "zeal" / "art"
-    files = (
-        sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in ART_EXTENSIONS)
-        if folder.is_dir()
-        else []
-    )
-    return JSONResponse({"files": files}, headers={"Cache-Control": "no-cache"})
+    files = []
+    if folder.is_dir():
+        for path in folder.rglob("*"):
+            rel = path.relative_to(folder)
+            if (
+                path.is_file()
+                and path.suffix.lower() in ART_EXTENSIONS
+                and len(rel.parts) <= 2
+                and not any(part.startswith(".") for part in rel.parts)
+            ):
+                files.append(rel.as_posix())
+    return JSONResponse({"files": sorted(files)}, headers={"Cache-Control": "no-cache"})
 
 
 @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
