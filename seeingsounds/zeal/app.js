@@ -26,25 +26,24 @@ const MODES = {
   auto: { label: 'Motion picked as it plays', group: null },
 };
 
-// The ZEAL tracklist in order. Tracks without a title are not shown until
-// their title is filled in. "auto" picks a mode from the track's measured
-// energy and beat rate during the first seconds of playback.
+// The ZEAL tracklist in order, with the motion each track's energy calls for.
+// A track without a title is not shown; "auto" picks a mode from the
+// track's measured energy and beat rate during its first seconds.
 const TRACKS = [
   { n: 1, title: 'EACH ONE', mode: 'particles', launch: true, accent: PALETTE.teal },
   { n: 2, title: 'LIT FA THE NIGHT', mode: 'cuts', launch: true, accent: PALETTE.red },
-  { n: 3, title: null, mode: 'auto' },
+  { n: 3, title: 'WE LIKE TO PARTY', mode: 'cuts' }, // high-energy party
   { n: 4, title: 'GDB', feat: 'feat. HOODIE BK', mode: 'bars', launch: true, accent: PALETTE.yellow },
-  { n: 5, title: null, mode: 'auto' },
-  { n: 6, title: null, mode: 'auto' },
-  { n: 7, title: null, mode: 'auto' },
-  { n: 8, title: null, mode: 'auto' },
-  { n: 9, title: null, mode: 'auto' },
-  { n: 10, title: 'JUST CHATTIN’ 3', mode: 'bursts', launch: true, accent: PALETTE.pink },
+  { n: 5, title: 'IDK ABOUT YOU', mode: 'bars' }, // heavy sub-bass, gritty bounce
+  { n: 6, title: "AIN'T SHIT CHANGED", mode: 'bars' }, // swagger
+  { n: 7, title: 'A.M.', feat: 'feat. GODXENO', mode: 'bursts' }, // dark, melodic bounce
+  { n: 8, title: "SUM' DIFFERENT", mode: 'particles' }, // moody, late-night
+  { n: 9, title: 'ONE THING', feat: 'feat. HOODIE BK', mode: 'rings' }, // reflective, soulful
+  { n: 10, title: 'JUST CHATTIN’ 3', mode: 'bursts', launch: true, accent: PALETTE.pink, focal: 'TOUNGE' },
   { n: 11, title: 'CUTTIN TIES', mode: 'bars-cuts', launch: true, accent: PALETTE.green },
-  { n: 12, title: 'WHAT IT TOOK', mode: 'bursts', launch: true, accent: PALETTE.yellow },
-  { n: 13, title: null, mode: 'auto' },
-  // Measured at 150 BPM with a dense, driving beat: high-drive.
-  { n: 14, title: 'BAD THINGS', mode: 'cuts', accent: PALETTE.red },
+  { n: 12, title: 'WHAT IT TOOK', mode: 'bursts', launch: true, accent: PALETTE.yellow, focal: 'WORLD_ON_FIRE' },
+  { n: 13, title: 'SOUTH HIGH', mode: 'rings' }, // deep, heavy, candid
+  { n: 14, title: 'BAD THINGS', mode: 'rings', accent: PALETTE.red }, // stripped-back closer
 ];
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -52,18 +51,43 @@ const fileBase = (t) => `${pad2(t.n)} - ${t.title}${t.feat ? ` (${t.feat})` : ''
 const displayTitle = (t) => t.title;
 const tracks = TRACKS.filter((t) => t.title).map((t, i) => ({ ...t, accent: t.accent ?? Object.values(PALETTE)[i % 5] }));
 
-// Cut-out layers of the ZEAL cover, loaded from ./art/<name>.webp (or .png)
-// when present. They build the cover collage in the hero and appear as
-// collage pieces on the stage. Missing layers are skipped.
+// Cut-out layers of the ZEAL cover, loaded from ./art/. Each layer is found
+// by the artwork's own file name (CROWN.png, TOUNGE.jpg, PIECE_OF_SKY_3.jpg,
+// ...) or the prepared pack's lower-case name (crown.webp, ...), in PNG,
+// WebP or JPG. Layers can be trimmed pieces or full cover-sized canvases
+// with the piece in place; both work. JPGs have no transparency, so they
+// are blended with "multiply": their white paper drops out on the white
+// stage and collage. Missing layers are skipped.
+// Listed back to front, as stacked in the hero collage.
 const ART_DIR = './art/';
-const ART = [
-  'sky-1', 'sky-2', 'sky-3', 'swirls', 'fireworks-wave', 'plaster-edge',
-  'cards-a', 'cards-b', 'clouds-etched', 'mushrooms', 'lilies', 'roses-a', 'roses-b',
-  'hands', 'crown', 'mouth', 'globe-cold', 'cross', 'bullets', 'parental-advisory',
+const ART_EXTS = ['png', 'webp', 'jpg', 'jpeg'];
+const ART_LAYERS = [
+  { key: 'PIECE_OF_SKY', alias: 'sky-1', role: 'sky' },
+  { key: 'PIECE_OF_SKY_2', alias: 'sky-2', role: 'sky' },
+  { key: 'PIECE_OF_SKY_3', alias: 'sky-3', role: 'sky' },
+  { key: 'PIECE_OF_SKY_4', alias: 'plaster-edge', role: 'sky' },
+  { key: 'BLUE_WAVE', alias: 'swirls', role: 'sky' },
+  { key: 'WATER_WAVE', alias: 'fireworks-wave', role: 'sky' },
+  { key: 'CARDS', alias: 'cards-a', role: 'piece' },
+  { key: 'CARDS_2', alias: 'cards-b', role: 'piece', inCollage: false },
+  { key: 'CLOUDS', alias: 'clouds-etched', role: 'piece' },
+  { key: 'MUSHROOMS', alias: 'mushrooms', role: 'stamp' },
+  { key: 'FLOWERS', alias: 'lilies', role: 'piece' },
+  { key: 'ROSES', alias: 'roses-a', role: 'border' },
+  { key: 'ROSES_2', alias: 'roses-b', role: 'border' },
+  { key: 'HANDS', alias: 'hands', role: 'ink' },
+  { key: 'CROWN', alias: 'crown', role: 'ink' },
+  { key: 'TOUNGE', alias: 'mouth', role: 'stamp' },
+  { key: 'WORLD_ON_FIRE', alias: 'globe-cold', role: 'stamp' },
+  { key: 'CROSS', alias: 'cross', role: 'ink' },
+  { key: 'BULLETS', alias: 'bullets', role: 'ink' },
+  { key: 'PARENTAL_ADVISORY', alias: 'parental-advisory', role: 'label' },
 ];
-// Layers that work as stage cut-outs: ink drawings and the bold colour pieces.
-const STAGE_ART = ['crown', 'cross', 'hands', 'mouth', 'globe-cold', 'bullets', 'cards-b', 'mushrooms', 'lilies', 'clouds-etched'];
-const artImages = {};
+const STAMPS = ['TOUNGE', 'WORLD_ON_FIRE', 'MUSHROOMS'];
+const INK_PIECES = ['CROWN', 'CROSS', 'HANDS', 'BULLETS', 'CARDS_2', 'CLOUDS', 'FLOWERS'];
+const SKY_PIECES = ['PIECE_OF_SKY', 'PIECE_OF_SKY_2', 'PIECE_OF_SKY_3', 'PIECE_OF_SKY_4', 'WATER_WAVE', 'BLUE_WAVE'];
+/** key -> { img, sprite, opaque, full } for each layer that loaded. */
+const art = {};
 
 // ---------------------------------------------------------------- elements
 const $ = (id) => document.getElementById(id);
@@ -186,17 +210,21 @@ function loadTrack(index, play = false) {
   available = false;
   stageNote.textContent = '';
   let attempt = 0;
+  // File names may use straight (') or curly (’) apostrophes; try both.
+  const base = fileBase(t);
+  const bases = [...new Set([base, base.replace(/’/g, "'"), base.replace(/'/g, '’')])];
+  const audioNames = EXTENSIONS.flatMap((ext) => bases.map((b) => `${b}.${ext}`));
   return new Promise((resolve) => {
     const tryNext = () => {
       if (token !== loadToken) return resolve(false);
-      if (attempt >= EXTENSIONS.length) {
+      if (attempt >= audioNames.length) {
         audio.removeAttribute('src');
         audio.load();
         stageNote.textContent = `The audio for #${pad2(t.n)} isn't uploaded yet. Here's a preview of its motion.`;
         resolve(false);
         return;
       }
-      const url = AUDIO_DIR + encodeURIComponent(`${fileBase(t)}.${EXTENSIONS[attempt++]}`);
+      const url = AUDIO_DIR + encodeURIComponent(audioNames[attempt++]);
       const onOk = () => {
         cleanup();
         if (token !== loadToken) return resolve(false);
@@ -302,33 +330,115 @@ if ('mediaSession' in navigator) {
   navigator.mediaSession.setActionHandler('nexttrack', () => select(current + 1, true));
 }
 
-function loadArtLayer(name) {
+function loadImage(url) {
   return new Promise((resolve) => {
-    const exts = ['webp', 'png'];
     const img = new Image();
     img.decoding = 'async';
-    img.alt = '';
-    img.className = `layer l-${name}`;
-    const tryNext = () => {
-      const ext = exts.shift();
-      if (!ext) return resolve(null);
-      img.src = `${ART_DIR}${name}.${ext}`;
-    };
     img.onload = () => resolve(img);
-    img.onerror = tryNext;
-    tryNext();
+    img.onerror = () => resolve(null);
+    img.src = url;
   });
 }
 
+/** The server lists the art folder, so the page only asks for files that exist. */
+async function artFileList() {
+  try {
+    const res = await fetch(`${ART_DIR}manifest.json`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const body = await res.json();
+    return Array.isArray(body.files) ? new Set(body.files) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Crop a cover-sized transparent layer to its piece, for drawing on the stage. */
+function cropToContent(img) {
+  const scale = Math.min(1, 1200 / img.naturalWidth);
+  const w = Math.round(img.naturalWidth * scale);
+  const h = Math.round(img.naturalHeight * scale);
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, w, h);
+  const data = g.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y += 2) {
+    for (let x = 0; x < w; x += 2) {
+      if (data[(y * w + x) * 4 + 3] > 8) {
+        if (x < x0) x0 = x;
+        if (y < y0) y0 = y;
+        if (x > x1) x1 = x;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (x1 <= x0 || y1 <= y0) return img;
+  const out = document.createElement('canvas');
+  out.width = x1 - x0 + 2;
+  out.height = y1 - y0 + 2;
+  out.getContext('2d').drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+}
+
+async function loadArtLayer(layer, files) {
+  const names = [layer.key, layer.alias].flatMap((base) => ART_EXTS.map((ext) => `${base}.${ext}`));
+  for (const name of files ? names.filter((n) => files.has(n)) : names) {
+    const img = await loadImage(ART_DIR + encodeURIComponent(name));
+    if (!img) continue;
+    const opaque = /\.jpe?g$/i.test(name);
+    // A square canvas the size of the cover is a full-canvas layer: the piece
+    // is already in place, so it stacks without positioning.
+    const full = img.naturalWidth >= 1000 && Math.abs(img.naturalWidth - img.naturalHeight) <= 4;
+    let sprite = img;
+    try {
+      if (full && !opaque) sprite = cropToContent(img);
+    } catch {
+      // Keep the whole image if it can't be read back.
+    }
+    return { img, sprite, opaque, full };
+  }
+  return null;
+}
+
 async function loadArt() {
-  const loaded = await Promise.all(ART.map(loadArtLayer));
+  const files = await artFileList();
+  const loaded = await Promise.all(ART_LAYERS.map((layer) => loadArtLayer(layer, files)));
   const collage = $('collage');
-  loaded.forEach((img, i) => {
-    if (!img) return;
-    artImages[ART[i]] = img;
-    if (ART[i] !== 'cards-b') collage.appendChild(img.cloneNode());
+  loaded.forEach((entry, i) => {
+    if (!entry) return;
+    const layer = ART_LAYERS[i];
+    art[layer.key] = entry;
+    if (layer.inCollage === false) return;
+    const el = entry.img.cloneNode();
+    el.alt = '';
+    el.className = `layer l-${layer.alias}${entry.full ? ' full' : ''}${entry.opaque ? ' opaque' : ''}`;
+    collage.appendChild(el);
   });
-  if (Object.keys(artImages).length >= 3) $('cover').classList.add('has-collage');
+  if (Object.keys(art).length >= 3) $('cover').classList.add('has-collage');
+}
+
+/** Draw a cover layer centred at (cx, cy), `h` tall (shrunk to fit maxW). */
+function drawArt(key, cx, cy, h, { rot = 0, alpha = 1, maxW = Infinity } = {}) {
+  const a = art[key];
+  if (!a) return false;
+  const s = a.sprite;
+  const sw = s.naturalWidth || s.width;
+  const sh = s.naturalHeight || s.height;
+  let w = (h * sw) / sh;
+  if (w > maxW) {
+    h *= maxW / w;
+    w = maxW;
+  }
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (a.opaque) ctx.globalCompositeOperation = 'multiply';
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  ctx.drawImage(s, -w / 2, -h / 2, w, h);
+  ctx.restore();
+  return true;
 }
 
 // Cover art: show zeal-cover.jpg when it exists, the cut-out collage otherwise.
@@ -459,9 +569,23 @@ const particles = Array.from({ length: 170 }, (_, i) => {
   return { x: r(), y: r(), z: 0.3 + r() * 0.7, phase: r() * Math.PI * 2, accent: r() < 0.16 };
 });
 
+/** Sky and wave pieces drifting slowly across the back of the stage. */
+function drawSkyDrift(t) {
+  const skies = SKY_PIECES.filter((k) => art[k]);
+  const speed = reduceMotion ? 0.15 : 1;
+  skies.forEach((key, i) => {
+    const h = H * (0.3 + 0.08 * (i % 3)) * (1 + 0.04 * level.bass);
+    const lane = (i * 0.37 + 0.12) % 0.9;
+    const travel = ((t * 0.000012 * speed * (1 + i * 0.15) + i * 0.29) % 1) * (W * 1.6) - W * 0.3;
+    drawArt(key, travel, H * (0.12 + lane * 0.8), h, { alpha: 0.6, maxW: W * 0.55 });
+  });
+}
+
 function drawParticles(t, accent) {
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+  const hasSky = SKY_PIECES.some((k) => art[k]);
+  ctx.fillStyle = hasSky ? PAPER : 'rgba(255, 255, 255, 0.28)';
   ctx.fillRect(0, 0, W, H);
+  if (hasSky) drawSkyDrift(t);
   const m = Math.min(W, H);
   const speed = reduceMotion ? 0.2 : 1;
   for (const p of particles) {
@@ -511,11 +635,20 @@ function drawBars(t, accent, clear = true) {
     ctx.fillStyle = PAPER;
     ctx.fillRect(0, 0, W, H);
   }
+  const roses = ['ROSES', 'ROSES_2'].filter((k) => art[k]);
+  // A wave strip only works as a top border if it is wide.
+  const wide = (k) => {
+    const sp = art[k] && art[k].sprite;
+    return sp && (sp.naturalWidth || sp.width) > 1.6 * (sp.naturalHeight || sp.height);
+  };
+  const topWave = ['WATER_WAVE', 'BLUE_WAVE'].find(wide);
+  if (topWave) drawArt(topWave, W / 2, H * 0.08, H * 0.2, { maxW: W, alpha: 0.9 });
   const count = W < 700 ? 28 : 48;
   const gap = W * 0.006;
   const bw = (W * 0.86 - gap * (count - 1)) / count;
   const x0 = W * 0.07;
-  const base = H * 0.86;
+  // With the rose border, the bars rise out of the roses.
+  const base = roses.length ? H * 0.8 : H * 0.86;
   const skew = bw * 0.35;
   for (let i = 0; i < count; i++) {
     const v = spectrumAt(i, count);
@@ -537,6 +670,10 @@ function drawBars(t, accent, clear = true) {
   }
   ctx.fillStyle = INK;
   ctx.fillRect(W * 0.05, base + H * 0.012, W * 0.9, Math.max(2, H * 0.006));
+  if (roses.length) {
+    const slot = W / roses.length;
+    roses.forEach((key, i) => drawArt(key, slot * (i + 0.5), H * 0.92, H * 0.2 * (1 + 0.05 * level.bass), { maxW: slot * 1.05 }));
+  }
 }
 
 const bursts = [];
@@ -581,17 +718,26 @@ function drawBursts(t, accent, beat) {
     }
   }
   ctx.globalAlpha = 1;
-  const crown = artImages.crown;
-  if (crown) {
-    // The cover's crown hops on the kick.
-    const h = m * (0.2 + 0.05 * level.bass);
-    const w = (h * crown.naturalWidth) / crown.naturalHeight;
+  const focal = tracks[current].focal;
+  const hasFocal = focal && art[focal];
+  if (hasFocal) {
     ctx.fillStyle = PAPER;
     ctx.beginPath();
-    ctx.arc(cx, cy, m * 0.13, 0, Math.PI * 2);
+    ctx.arc(cx, cy, m * 0.22, 0, Math.PI * 2);
     ctx.fill();
-    ctx.drawImage(crown, cx - w / 2, cy - h / 2 - m * 0.06 * beatPulse, w, h);
-  } else {
+    drawArt(focal, cx, cy + m * 0.03, m * (0.34 + 0.06 * level.bass + 0.03 * beatPulse), { rot: 0.04 * Math.sin(t * 0.002) });
+  }
+  if (art.CROWN) {
+    // The cover's crown hops on the kick.
+    if (!hasFocal) {
+      ctx.fillStyle = PAPER;
+      ctx.beginPath();
+      ctx.arc(cx, cy, m * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const y = hasFocal ? cy - m * 0.26 : cy;
+    drawArt('CROWN', cx, y - m * 0.06 * beatPulse, m * (hasFocal ? 0.15 : 0.2) * (1 + 0.1 * level.bass));
+  } else if (!hasFocal) {
     ctx.fillStyle = INK;
     ctx.beginPath();
     ctx.arc(cx, cy, m * (0.05 + 0.03 * level.bass + 0.02 * beatPulse), 0, Math.PI * 2);
@@ -660,25 +806,16 @@ function drawCuts(t, accent, dim = false) {
     ctx.restore();
   }
   ctx.restore();
-  // The cover's own cut-outs join the collage on each beat.
-  const sprites = STAGE_ART.filter((n) => artImages[n]);
-  if (sprites.length) {
-    const count = Math.min(sprites.length, 1 + Math.floor(r() * 2));
-    const pool = [...sprites];
-    for (let k = 0; k < count; k++) {
-      const img = artImages[pool.splice(Math.floor(r() * pool.length), 1)[0]];
-      const h = H * (0.35 + r() * 0.3) * (1 + 0.06 * level.bass + 0.05 * beatPulse);
-      const w = (h * img.naturalWidth) / img.naturalHeight;
-      const x = r() * Math.max(1, W - w);
-      const y = r() * Math.max(1, H - h);
-      ctx.save();
-      if (dim) ctx.globalAlpha = 0.55;
-      ctx.translate(x + w / 2, y + h / 2);
-      ctx.rotate((r() - 0.5) * 0.4);
-      ctx.drawImage(img, -w / 2, -h / 2, w, h);
-      ctx.restore();
-    }
-  }
+  // The cover's own cut-outs join on each beat: one focal stamp (tongue,
+  // world on fire, mushrooms) and one ink piece.
+  const stamps = STAMPS.filter((k) => art[k]);
+  const inks = INK_PIECES.filter((k) => art[k]);
+  const place = (key, size) => {
+    const h = H * size * (1 + 0.06 * level.bass + 0.05 * beatPulse);
+    drawArt(key, W * (0.2 + r() * 0.6), H * (0.25 + r() * 0.5), h, { rot: (r() - 0.5) * 0.4, alpha: dim ? 0.6 : 1, maxW: W * 0.6 });
+  };
+  if (stamps.length) place(stamps[Math.floor(r() * stamps.length)], 0.5 + r() * 0.2);
+  if (inks.length) place(inks[Math.floor(r() * inks.length)], 0.3 + r() * 0.2);
 }
 
 function frame(now) {

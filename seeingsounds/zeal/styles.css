@@ -124,6 +124,10 @@ a { color: inherit; }
 .cover.has-collage .collage { display: block; }
 .cover.has-collage .cover-fallback, .cover.has-art .collage { display: none; }
 .layer { position: absolute; display: block; pointer-events: none; user-select: none; }
+/* Cover-sized layers already have their piece in place: stack them full size. */
+.layer.full { top: 0; left: 0; right: auto; bottom: auto; width: 100%; height: 100%; }
+/* JPG layers have white paper instead of transparency; multiply drops it out. */
+.layer.opaque { mix-blend-mode: multiply; }
 .l-sky-1 { top: 0; left: 0; width: 40%; z-index: 1; }
 .l-sky-2 { top: 0; left: 30%; width: 44%; z-index: 1; }
 .l-sky-3 { top: 0; right: 0; width: 40%; z-index: 1; }
