@@ -89,6 +89,103 @@ def section_details(secs,times,rn,cn,tension,ons,fch):
                     "onsets_per_sec":round(n_on/s["duration_sec"],3) if s["duration_sec"]>0 else 0,
                     "dominant_pitch":NOTES[int(np.argmax(ch))] if np.any(ch>0) else ""})
     return out
+# --- Key: tonal peaks from long windows, with 808 and harmonic overtones removed.
+# A 50 ms frame cannot tell semitones apart below ~170 Hz and counts noise as
+# pitch, so key detection reads its own spectra: a ~0.3 s window for 180-4186 Hz
+# and one 4x longer for the bass (27.5-180 Hz). Only spectral peaks count, and a
+# peak that sits on an overtone of a lower note, and is weak enough to be one
+# (an 808's 3rd and 5th harmonics, a piano's fifth), is dropped, so it can't
+# pass for a chord tone.
+KEY_UP_LO,KEY_UP_HI,KEY_BASS_LO=180.0,4186.0,27.5
+KEY_PEAK_FLOOR,KEY_HARM_TOL,KEY_HARM_RATIO,KEY_BASS_WEIGHT=0.05,0.025,0.36,0.5
+KEY_HOLD_TOL=0.01  # a note must recur within ~1/6 semitone in the next window
+def _key_window(sr): return 1<<int(np.ceil(np.log2(sr*0.3)))
+def _spectrum(x,center,L,w):
+    a=center-L//2; seg=np.zeros(L); lo=max(0,a); hi=min(len(x),a+L)
+    if hi>lo: seg[lo-a:hi-a]=x[lo:hi]
+    return np.abs(np.fft.rfft(seg*w))
+def _peaks(m,df,fmin,fmax):
+    k0=max(1,int(np.ceil(fmin/df))); k1=min(len(m)-2,int(np.floor(fmax/df)))
+    if k1<k0: return []
+    b=m[k0:k1+1]; a=m[k0-1:k1]; c=m[k0+1:k1+2]
+    thr=float(b.max())*KEY_PEAK_FLOOR; out=[]
+    for j in np.nonzero((b>a)&(b>=c)&(b>thr))[0]:
+        A,B,C=float(a[j]),float(b[j]),float(c[j]); den=A-2.0*B+C
+        d=0.5*(A-C)/den if den!=0 else 0.0
+        out.append(((k0+int(j)+d)*df,B))
+    return out
+def _is_overtone(f,mg,base,harms):
+    for g,gm in base:
+        if mg>KEY_HARM_RATIO*gm: continue  # too strong to be an overtone of g
+        for h in harms:
+            if abs(f/(h*g)-1.0)<KEY_HARM_TOL: return True
+    return False
+def _fundamentals(pk,base,base_harms,self_harms):
+    kept=[]
+    for f,mg in pk:
+        if _is_overtone(f,mg,base,base_harms) or _is_overtone(f,mg,kept,self_harms): continue
+        kept.append((f,mg))
+    return kept
+def _sustained(pk,prev):
+    """Peaks that were also there in the previous window: notes hold, while hat
+    and snare noise puts its peaks somewhere new each time."""
+    pf=np.array([f for f,_ in prev])
+    if not len(pf): return []
+    return [(f,mg) for f,mg in pk if np.min(np.abs(pf/f-1.0))<KEY_HOLD_TOL]
+def _pitch_classes(pk):
+    fc=np.zeros(12)
+    for f,mg in pk: fc[int(np.round(69.0+12.0*np.log2(f/440.0)))%12]+=mg
+    return fc
+# Octave multiples (2, 4, 8) keep the note's pitch class, so only the others are checked.
+BASS_HARMS=(3,5,6); UP_OVER_BASS=(3,5,6,7,9,10,11,12,13,14,15); UP_SELF=(3,5,6,7)
+def key_chroma(x,sr,hop,win,nframes):
+    """Per-frame chroma for key detection (see above); sums to the track chroma."""
+    Lu=_key_window(sr); Lb=4*Lu; wu=np.hanning(Lu); wb=np.hanning(Lb)
+    su=max(1,(Lu//2)//hop); sb=4*su
+    ups,bss=[],[]; bpk=[]; prev=[]
+    for i in range(0,nframes,su):
+        c=i*hop+win//2
+        if i%sb==0:
+            bpk=_fundamentals(_peaks(_spectrum(x,c,Lb,wb),sr/Lb,KEY_BASS_LO,KEY_UP_LO),[],(),BASS_HARMS)
+            bss.append(_pitch_classes(bpk))
+        else: bss.append(np.zeros(12))
+        base=[(f,g*Lu/Lb) for f,g in bpk]
+        pk=_fundamentals(_peaks(_spectrum(x,c,Lu,wu),sr/Lu,KEY_UP_LO,KEY_UP_HI),base,UP_OVER_BASS,UP_SELF)
+        ups.append(_pitch_classes(_sustained(pk,prev))); prev=pk
+    tu=float(np.sum(ups)) if ups else 0.0; tb=float(np.sum(bss)) if bss else 0.0
+    blocks=[u/(tu+1e-12)+KEY_BASS_WEIGHT*b/(tb+1e-12) for u,b in zip(ups,bss)]
+    return [blocks[i//su] for i in range(nframes)]
+
+# --- Tempo: a fine (~12 ms) onset envelope scanned in the frequency domain.
+# Beat periods measured in 50 ms frames can only land on 1200/k BPM; here the
+# envelope's strength at each candidate tempo (and its 2x and 4x subdivisions)
+# is measured directly, on a 0.05 BPM grid with a parabolic refinement.
+TEMPO_LO,TEMPO_HI,TEMPO_STEP,TEMPO_CENTER=65.0,180.0,0.05,100.0
+def onset_envelope(x,sr):
+    th=1<<int(round(np.log2(sr*0.01))); w=np.hanning(2*th); env=[]; prev=None
+    for s in range(0,len(x)-2*th+1,th):
+        m=np.log1p(100.0*np.abs(np.fft.rfft(x[s:s+2*th].astype(np.float64)*w)))
+        env.append(0.0 if prev is None else float(np.sum(np.maximum(0.0,m-prev)))); prev=m
+    e=np.array(env); hs=th/float(sr); n=len(e)
+    r=max(1,int(round(0.5/hs))); cs=np.concatenate([[0.0],np.cumsum(e)])
+    i=np.arange(n); lo=np.maximum(0,i-r); hi=np.minimum(n,i+r+1)
+    return np.maximum(0.0,e-(cs[hi]-cs[lo])/(hi-lo)) if n else e,hs
+def estimate_tempo(x,sr):
+    e,hs=onset_envelope(x,sr)
+    if len(e)<8 or not np.any(e>0): return 0.0
+    bpms=TEMPO_LO+TEMPO_STEP*np.arange(int(round((TEMPO_HI-TEMPO_LO)/TEMPO_STEP))+1)
+    t=np.arange(len(e))*hs; sc=np.zeros(len(bpms))
+    for m in (1,2,4):
+        for a in range(0,len(bpms),128):
+            f=bpms[a:a+128]*m/60.0
+            sc[a:a+128]+=np.abs(np.exp(-2j*np.pi*np.outer(f,t))@e)
+    # The preference toward TEMPO_CENTER picks the peak; the refinement uses the
+    # raw strengths, so the preference doesn't drag the reading toward it.
+    k=int(np.argmax(sc*np.exp(-0.5*np.log2(bpms/TEMPO_CENTER)**2))); bpm=float(bpms[k])
+    if 0<k<len(sc)-1:
+        A,B,C=sc[k-1],sc[k],sc[k+1]; den=A-2*B+C
+        if den!=0: bpm+=TEMPO_STEP*0.5*float(A-C)/float(den)
+    return round(float(bpm),2)
 def read_mono(source, block_frames=1<<20):
     """Read audio as mono float32, downmixing in blocks so long multichannel
     files never sit in memory at full width. 16-bit PCM is exact in float32."""
@@ -118,9 +215,7 @@ def analyze_samples(mono, sr, file_name=None, hop_ms=50, include_series=False):
     times,rv,cv,lv,fch=[],[],[],[],[]
     ch=np.zeros(12)
     freqs=np.fft.rfftfreq(win,d=1.0/sr)
-    mask=(freqs>=55.0)&(freqs<=4186.0)
     lowmask=freqs<LOW_BAND_HZ
-    pc=np.round(69.0+12.0*np.log2(freqs[mask]/440.0)).astype(int)%12
     for s in range(0,len(mono)-win+1,hop):
         fr=mono[s:s+win].astype(np.float64)
         times.append(round(s/float(sr),4))
@@ -128,8 +223,8 @@ def analyze_samples(mono, sr, file_name=None, hop_ms=50, include_series=False):
         mag=np.abs(np.fft.rfft(fr*w))
         cv.append(float(np.sum(freqs*mag)/(float(np.sum(mag))+1e-12)))
         lv.append(float(np.sum(mag[lowmask])))
-        fc=np.bincount(pc,weights=mag[mask],minlength=12)
-        ch+=fc; fch.append(fc)
+    fch=key_chroma(mono,sr,hop,win,len(times))
+    for fc in fch: ch+=fc
     ra,ca=np.array(rv),np.array(cv)
     rn=(ra/(np.max(ra)+1e-12)).round(4).tolist()
     cn=(ca/(np.max(ca)+1e-12)).round(4).tolist()
@@ -137,7 +232,7 @@ def analyze_samples(mono, sr, file_name=None, hop_ms=50, include_series=False):
     ed=np.maximum(0.0,np.diff(ra,prepend=ra[0]))
     pks,_=signal.find_peaks(ed,distance=max(1,int(0.25/(hop_ms/1000.0))),prominence=float(np.std(ed)*0.75))
     ons=[times[k] for k in pks]
-    bpm=round(60.0/float(np.median(np.diff(ons))),2) if len(ons)>=2 else 0.0
+    bpm=estimate_tempo(mono,sr) if len(ons)>=2 else 0.0
     while bpm>180.0: bpm=round(bpm/2.0,2)
     while 0.0<bpm<65.0: bpm=round(bpm*2.0,2)
     secs,sl=[],dur/4.0
