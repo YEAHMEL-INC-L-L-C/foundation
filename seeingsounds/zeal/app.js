@@ -52,6 +52,19 @@ const fileBase = (t) => `${pad2(t.n)} - ${t.title}${t.feat ? ` (${t.feat})` : ''
 const displayTitle = (t) => t.title;
 const tracks = TRACKS.filter((t) => t.title).map((t, i) => ({ ...t, accent: t.accent ?? Object.values(PALETTE)[i % 5] }));
 
+// Cut-out layers of the ZEAL cover, loaded from ./art/<name>.webp (or .png)
+// when present. They build the cover collage in the hero and appear as
+// collage pieces on the stage. Missing layers are skipped.
+const ART_DIR = './art/';
+const ART = [
+  'sky-1', 'sky-2', 'sky-3', 'swirls', 'fireworks-wave', 'plaster-edge',
+  'cards-a', 'cards-b', 'clouds-etched', 'mushrooms', 'lilies', 'roses-a', 'roses-b',
+  'hands', 'crown', 'mouth', 'globe-cold', 'cross', 'bullets', 'parental-advisory',
+];
+// Layers that work as stage cut-outs: ink drawings and the bold colour pieces.
+const STAGE_ART = ['crown', 'cross', 'hands', 'mouth', 'globe-cold', 'bullets', 'cards-b', 'mushrooms', 'lilies', 'clouds-etched'];
+const artImages = {};
+
 // ---------------------------------------------------------------- elements
 const $ = (id) => document.getElementById(id);
 const audio = $('audio');
@@ -287,6 +300,35 @@ seek.addEventListener('change', () => {
 if ('mediaSession' in navigator) {
   navigator.mediaSession.setActionHandler('previoustrack', () => select(current - 1, true));
   navigator.mediaSession.setActionHandler('nexttrack', () => select(current + 1, true));
+}
+
+function loadArtLayer(name) {
+  return new Promise((resolve) => {
+    const exts = ['webp', 'png'];
+    const img = new Image();
+    img.decoding = 'async';
+    img.alt = '';
+    img.className = `layer l-${name}`;
+    const tryNext = () => {
+      const ext = exts.shift();
+      if (!ext) return resolve(null);
+      img.src = `${ART_DIR}${name}.${ext}`;
+    };
+    img.onload = () => resolve(img);
+    img.onerror = tryNext;
+    tryNext();
+  });
+}
+
+async function loadArt() {
+  const loaded = await Promise.all(ART.map(loadArtLayer));
+  const collage = $('collage');
+  loaded.forEach((img, i) => {
+    if (!img) return;
+    artImages[ART[i]] = img;
+    if (ART[i] !== 'cards-b') collage.appendChild(img.cloneNode());
+  });
+  if (Object.keys(artImages).length >= 3) $('cover').classList.add('has-collage');
 }
 
 // Cover art: show zeal-cover.jpg when it exists, the cut-out collage otherwise.
@@ -539,10 +581,22 @@ function drawBursts(t, accent, beat) {
     }
   }
   ctx.globalAlpha = 1;
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.arc(cx, cy, m * (0.05 + 0.03 * level.bass + 0.02 * beatPulse), 0, Math.PI * 2);
-  ctx.fill();
+  const crown = artImages.crown;
+  if (crown) {
+    // The cover's crown hops on the kick.
+    const h = m * (0.2 + 0.05 * level.bass);
+    const w = (h * crown.naturalWidth) / crown.naturalHeight;
+    ctx.fillStyle = PAPER;
+    ctx.beginPath();
+    ctx.arc(cx, cy, m * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(crown, cx - w / 2, cy - h / 2 - m * 0.06 * beatPulse, w, h);
+  } else {
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(cx, cy, m * (0.05 + 0.03 * level.bass + 0.02 * beatPulse), 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function halftone(x, y, w, h, color, step) {
@@ -606,6 +660,25 @@ function drawCuts(t, accent, dim = false) {
     ctx.restore();
   }
   ctx.restore();
+  // The cover's own cut-outs join the collage on each beat.
+  const sprites = STAGE_ART.filter((n) => artImages[n]);
+  if (sprites.length) {
+    const count = Math.min(sprites.length, 1 + Math.floor(r() * 2));
+    const pool = [...sprites];
+    for (let k = 0; k < count; k++) {
+      const img = artImages[pool.splice(Math.floor(r() * pool.length), 1)[0]];
+      const h = H * (0.35 + r() * 0.3) * (1 + 0.06 * level.bass + 0.05 * beatPulse);
+      const w = (h * img.naturalWidth) / img.naturalHeight;
+      const x = r() * Math.max(1, W - w);
+      const y = r() * Math.max(1, H - h);
+      ctx.save();
+      if (dim) ctx.globalAlpha = 0.55;
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.rotate((r() - 0.5) * 0.4);
+      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    }
+  }
 }
 
 function frame(now) {
@@ -640,6 +713,7 @@ function frame(now) {
 }
 
 // -------------------------------------------------------------------- start
+loadArt();
 renderLists();
 updateNowPlaying();
 resetMotion();

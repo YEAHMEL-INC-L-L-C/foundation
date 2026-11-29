@@ -114,10 +114,35 @@ a { color: inherit; }
 
 /* Cover: the real art when present, a cut-out collage otherwise. */
 .cover { position: relative; margin: 0; aspect-ratio: 1; border: var(--frame) solid var(--paper); box-shadow: 14px 14px 0 var(--teal); background: var(--ink); overflow: hidden; }
-.cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#coverImg { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cover-fallback { position: absolute; inset: 0; background: radial-gradient(circle at 30% 30%, rgba(252, 4, 113, 0.35), transparent 55%), radial-gradient(circle at 75% 75%, rgba(1, 169, 158, 0.3), transparent 50%), var(--ink); }
 .cover-fallback::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1.3px, transparent 1.7px); background-size: 8px 8px; }
 .cover.has-art .cover-fallback { display: none; }
+
+/* Collage built from the cover's cut-out layers (./art/), on white paper. */
+.collage { position: absolute; inset: 0; display: none; background: var(--paper); }
+.cover.has-collage .collage { display: block; }
+.cover.has-collage .cover-fallback, .cover.has-art .collage { display: none; }
+.layer { position: absolute; display: block; pointer-events: none; user-select: none; }
+.l-sky-1 { top: 0; left: 0; width: 40%; z-index: 1; }
+.l-sky-2 { top: 0; left: 30%; width: 44%; z-index: 1; }
+.l-sky-3 { top: 0; right: 0; width: 40%; z-index: 1; }
+.l-swirls { top: 0; left: 0; width: 36%; z-index: 2; }
+.l-fireworks-wave { top: 16%; left: 0; height: 52%; z-index: 2; }
+.l-plaster-edge { top: 9%; right: 0; height: 58%; z-index: 2; }
+.l-cards-a { top: 38%; left: 0; height: 62%; z-index: 3; }
+.l-clouds-etched { bottom: 5%; left: 0; width: 38%; z-index: 4; }
+.l-mushrooms { bottom: 6%; right: 0; width: 30%; z-index: 4; }
+.l-lilies { bottom: 6%; left: 33%; width: 44%; z-index: 5; }
+.l-roses-a { bottom: 0; left: 0; width: 56%; z-index: 6; }
+.l-roses-b { bottom: 0; right: 0; width: 56%; z-index: 6; }
+.l-hands { top: 3%; left: 28%; width: 42%; z-index: 7; }
+.l-crown { top: 20%; left: 39%; width: 22%; z-index: 7; }
+.l-mouth { top: 42%; left: 36%; width: 28%; z-index: 7; }
+.l-globe-cold { top: 31%; left: 10%; width: 13%; z-index: 7; }
+.l-cross { top: 35%; right: 13%; width: 15%; z-index: 7; }
+.l-bullets { top: 63%; left: 12%; width: 9%; z-index: 8; }
+.l-parental-advisory { bottom: 1.5%; left: 44.5%; width: 11%; z-index: 9; }
 .cut { position: absolute; z-index: 1; padding: 0.15em 0.4em; font-family: var(--display); line-height: 1; }
 .c1 { top: 18%; left: 10%; font-size: clamp(3rem, 9vw, 6rem); background: var(--paper); color: var(--ink); transform: rotate(-4deg); }
 .c2 { top: 52%; right: 8%; font-size: clamp(1rem, 2.6vw, 1.6rem); background: var(--red); color: var(--paper); transform: rotate(3deg); }

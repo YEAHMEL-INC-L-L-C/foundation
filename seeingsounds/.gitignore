@@ -19,3 +19,5 @@ dist/
 public/zeal/audio/*
 !public/zeal/audio/README.md
 public/zeal/zeal-cover.jpg
+public/zeal/art/*
+!public/zeal/art/README.md

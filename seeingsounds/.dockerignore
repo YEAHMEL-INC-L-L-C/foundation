@@ -17,3 +17,4 @@ __pycache__
 # The ZEAL page's streaming audio is part of the site (see public/zeal/audio/README.md).
 !public/zeal/audio/*.m4a
 !public/zeal/audio/*.mp3
+!public/zeal/art/*
