@@ -146,13 +146,28 @@ def test_no_upload_limit_by_default():
 
 def test_zeal_art_manifest_lists_only_images(client, tmp_path, monkeypatch):
     art = tmp_path / "zeal" / "art"
-    art.mkdir(parents=True)
-    for name in ("CROWN.png", "TOUNGE.jpg", "sky-1.webp", "README.md", "notes.txt"):
+    (art / "Cropped").mkdir(parents=True)
+    (art / "Full_Canvas").mkdir()
+    (art / "Cropped" / "deeper").mkdir()
+    for name in (
+        "PREVIEW.jpg",
+        "README.txt",
+        "crown.webp",
+        ".DS_Store",
+        "Cropped/CROWN.png",
+        "Cropped/TOUNGE.jpg",
+        "Cropped/.hidden.png",
+        "Cropped/deeper/too-deep.png",
+        "Full_Canvas/CROWN.png",
+        "Full_Canvas/notes.txt",
+    ):
         (art / name).write_bytes(b"x")
     monkeypatch.setattr(main, "DIST_DIR", tmp_path)
     res = client.get("/zeal/art/manifest.json")
     assert res.status_code == 200
-    assert res.json() == {"files": ["CROWN.png", "TOUNGE.jpg", "sky-1.webp"]}
+    assert res.json() == {
+        "files": ["Cropped/CROWN.png", "Cropped/TOUNGE.jpg", "Full_Canvas/CROWN.png", "PREVIEW.jpg", "crown.webp"]
+    }
 
 
 def test_zeal_art_manifest_without_folder(client, tmp_path, monkeypatch):

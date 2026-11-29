@@ -43,7 +43,7 @@ const TRACKS = [
   { n: 11, title: 'CUTTIN TIES', mode: 'bars-cuts', launch: true, accent: PALETTE.green },
   { n: 12, title: 'WHAT IT TOOK', mode: 'bursts', launch: true, accent: PALETTE.yellow, focal: 'WORLD_ON_FIRE' },
   { n: 13, title: 'SOUTH HIGH', mode: 'rings' }, // deep, heavy, candid
-  { n: 14, title: 'BAD THINGS', mode: 'rings', accent: PALETTE.red }, // stripped-back closer
+  { n: 14, title: 'BAD THINGS', mode: 'particles', accent: PALETTE.red }, // stripped-back closer
 ];
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -51,14 +51,18 @@ const fileBase = (t) => `${pad2(t.n)} - ${t.title}${t.feat ? ` (${t.feat})` : ''
 const displayTitle = (t) => t.title;
 const tracks = TRACKS.filter((t) => t.title).map((t, i) => ({ ...t, accent: t.accent ?? Object.values(PALETTE)[i % 5] }));
 
-// Cut-out layers of the ZEAL cover, loaded from ./art/. Each layer is found
-// by the artwork's own file name (CROWN.png, TOUNGE.jpg, PIECE_OF_SKY_3.jpg,
-// ...) or the prepared pack's lower-case name (crown.webp, ...), in PNG,
-// WebP or JPG. Layers can be trimmed pieces or full cover-sized canvases
-// with the piece in place; both work. JPGs have no transparency, so they
-// are blended with "multiply": their white paper drops out on the white
-// stage and collage. Missing layers are skipped.
-// Listed back to front, as stacked in the hero collage.
+// Cut-out layers of the ZEAL cover, from ./art/:
+//   art/Full_Canvas/  cover-sized transparent layers, each piece in place:
+//                     stacked, they rebuild the cover in the hero.
+//   art/Cropped/      the same pieces trimmed: used on the stage.
+//   art/PREVIEW.jpg   the composed cover, shown if there are no layers.
+// Pieces are matched to the names below ignoring case, spaces and dashes
+// (so "Piece of Sky 2.png" is PIECE_OF_SKY_2); files with other names are
+// still used, as extra collage layers or extra stage cut-outs. Loose files
+// at the root of art/ and the prepared pack's lower-case names also work.
+// JPGs have no transparency, so they are blended with "multiply": their
+// white paper drops out on the white stage and collage. Anything missing is
+// skipped. Listed back to front, as stacked in the hero collage.
 const ART_DIR = './art/';
 const ART_EXTS = ['png', 'webp', 'jpg', 'jpeg'];
 const ART_LAYERS = [
@@ -86,8 +90,12 @@ const ART_LAYERS = [
 const STAMPS = ['TOUNGE', 'WORLD_ON_FIRE', 'MUSHROOMS'];
 const INK_PIECES = ['CROWN', 'CROSS', 'HANDS', 'BULLETS', 'CARDS_2', 'CLOUDS', 'FLOWERS'];
 const SKY_PIECES = ['PIECE_OF_SKY', 'PIECE_OF_SKY_2', 'PIECE_OF_SKY_3', 'PIECE_OF_SKY_4', 'WATER_WAVE', 'BLUE_WAVE'];
+// Other spellings that mean the same piece.
+const ART_SYNONYMS = { TONGUE: 'TOUNGE', MOUTH: 'TOUNGE', LILIES: 'FLOWERS', GLOBE: 'WORLD_ON_FIRE', SWIRLS: 'BLUE_WAVE' };
 /** key -> { img, sprite, opaque, full } for each layer that loaded. */
 const art = {};
+/** Keys of cropped pieces with names outside ART_LAYERS, used as extra cut-outs. */
+const extraPieces = [];
 
 // ---------------------------------------------------------------- elements
 const $ = (id) => document.getElementById(id);
@@ -340,16 +348,66 @@ function loadImage(url) {
   });
 }
 
-/** The server lists the art folder, so the page only asks for files that exist. */
+/** The server lists the art folder (with subfolders), so the page only asks for files that exist. */
 async function artFileList() {
   try {
     const res = await fetch(`${ART_DIR}manifest.json`, { cache: 'no-store' });
     if (!res.ok) return null;
     const body = await res.json();
-    return Array.isArray(body.files) ? new Set(body.files) : null;
+    return Array.isArray(body.files) ? body.files : null;
   } catch {
     return null;
   }
+}
+
+const artUrl = (path) => ART_DIR + path.split('/').map(encodeURIComponent).join('/');
+const isImage = (path) => /\.(png|webp|jpe?g)$/i.test(path);
+const isJpeg = (path) => /\.jpe?g$/i.test(path);
+
+/** "Piece of Sky 2.png" -> "PIECE_OF_SKY_2"; aliases and synonyms -> their key. */
+function artKey(path) {
+  const base = path.split('/').pop().replace(/\.[^.]+$/, '');
+  const norm = base.toUpperCase().replace(/[\s\-]+/g, '_').replace(/[^A-Z0-9_]/g, '');
+  const byAlias = ART_LAYERS.find((l) => l.alias.toUpperCase().replace(/-/g, '_') === norm);
+  return byAlias ? byAlias.key : ART_SYNONYMS[norm] || norm;
+}
+
+/**
+ * Sort the art files into { full, cropped, loose } maps of key -> path, plus
+ * the preview. Without a server list, it builds candidate paths to probe.
+ */
+function indexArt(files) {
+  const index = { full: {}, cropped: {}, loose: {}, preview: null };
+  if (files) {
+    for (const path of files) {
+      if (!isImage(path)) continue;
+      const parts = path.split('/');
+      const folder = parts.length > 1 ? parts[0].toLowerCase().replace(/[\s-]+/g, '_') : '';
+      const key = artKey(path);
+      if (!folder && key === 'PREVIEW') index.preview = path;
+      else if (folder === 'full_canvas') index.full[key] ??= path;
+      else if (folder === 'cropped') index.cropped[key] ??= path;
+      else if (!folder) index.loose[key] ??= path;
+    }
+    return { index, probe: false };
+  }
+  // No list (for example the local dev server): try the likely paths.
+  for (const { key, alias } of ART_LAYERS) {
+    index.full[key] = [`Full_Canvas/${key}.png`, `Full_Canvas/${key}.webp`];
+    index.cropped[key] = [`Cropped/${key}.png`, `Cropped/${key}.webp`, `Cropped/${key}.jpg`];
+    index.loose[key] = [`${key}.png`, `${key}.jpg`, `${key}.webp`, `${alias}.webp`, `${alias}.png`];
+  }
+  index.preview = ['PREVIEW.jpg'];
+  return { index, probe: true };
+}
+
+/** Load the first path that works; returns { img, path } or null. */
+async function loadFirst(paths) {
+  for (const path of [].concat(paths || [])) {
+    const img = await loadImage(artUrl(path));
+    if (img) return { img, path };
+  }
+  return null;
 }
 
 /** Crop a cover-sized transparent layer to its piece, for drawing on the stage. */
@@ -382,41 +440,82 @@ function cropToContent(img) {
   return out;
 }
 
-async function loadArtLayer(layer, files) {
-  const names = [layer.key, layer.alias].flatMap((base) => ART_EXTS.map((ext) => `${base}.${ext}`));
-  for (const name of files ? names.filter((n) => files.has(n)) : names) {
-    const img = await loadImage(ART_DIR + encodeURIComponent(name));
-    if (!img) continue;
-    const opaque = /\.jpe?g$/i.test(name);
-    // A square canvas the size of the cover is a full-canvas layer: the piece
-    // is already in place, so it stacks without positioning.
-    const full = img.naturalWidth >= 1000 && Math.abs(img.naturalWidth - img.naturalHeight) <= 4;
-    let sprite = img;
-    try {
-      if (full && !opaque) sprite = cropToContent(img);
-    } catch {
-      // Keep the whole image if it can't be read back.
-    }
-    return { img, sprite, opaque, full };
+const looksFullCanvas = (img) => img.naturalWidth >= 1000 && Math.abs(img.naturalWidth - img.naturalHeight) <= 4;
+
+/**
+ * Load one piece: the full-canvas layer for the collage and the cropped
+ * piece for the stage, each falling back to the other.
+ */
+async function loadPiece(key, index) {
+  const [fullHit, croppedHit] = await Promise.all([loadFirst(index.full[key]), loadFirst(index.cropped[key] ?? index.loose[key])]);
+  if (!fullHit && !croppedHit) return null;
+  let full = fullHit;
+  let cropped = croppedHit;
+  // A loose file that is actually cover-sized counts as full-canvas.
+  if (!full && cropped && looksFullCanvas(cropped.img) && !isJpeg(cropped.path)) {
+    full = cropped;
+    cropped = null;
   }
-  return null;
+  let sprite = cropped ? cropped.img : full.img;
+  if (!cropped && full && !isJpeg(full.path)) {
+    try {
+      sprite = cropToContent(full.img);
+    } catch {
+      // Keep the whole layer if it can't be read back.
+    }
+  }
+  return {
+    img: full ? full.img : cropped.img,
+    full: Boolean(full),
+    opaque: isJpeg((full || cropped).path),
+    sprite,
+    spriteOpaque: isJpeg((cropped || full).path),
+  };
+}
+
+function addToCollage(collage, entry, alias) {
+  const el = entry.img.cloneNode();
+  el.alt = '';
+  el.className = `layer${alias ? ` l-${alias}` : ''}${entry.full ? ' full' : ''}${entry.opaque ? ' opaque' : ''}`;
+  collage.appendChild(el);
 }
 
 async function loadArt() {
   const files = await artFileList();
-  const loaded = await Promise.all(ART_LAYERS.map((layer) => loadArtLayer(layer, files)));
+  const { index, probe } = indexArt(files);
+  const known = new Set(ART_LAYERS.map((l) => l.key));
   const collage = $('collage');
+
+  const loaded = await Promise.all(ART_LAYERS.map((layer) => loadPiece(layer.key, index)));
   loaded.forEach((entry, i) => {
     if (!entry) return;
     const layer = ART_LAYERS[i];
     art[layer.key] = entry;
-    if (layer.inCollage === false) return;
-    const el = entry.img.cloneNode();
-    el.alt = '';
-    el.className = `layer l-${layer.alias}${entry.full ? ' full' : ''}${entry.opaque ? ' opaque' : ''}`;
-    collage.appendChild(el);
+    // Cropped-only pieces need a hand-set position, which only known pieces have.
+    if (layer.inCollage !== false && (entry.full || layer.alias)) addToCollage(collage, entry, entry.full ? null : layer.alias);
   });
-  if (Object.keys(art).length >= 3) $('cover').classList.add('has-collage');
+
+  // Files with other names: extra full-canvas layers join the collage,
+  // extra cropped pieces join the stage cut-outs.
+  if (!probe) {
+    const extras = new Set([...Object.keys(index.full), ...Object.keys(index.cropped)].filter((k) => !known.has(k)));
+    for (const key of [...extras].sort()) {
+      const entry = await loadPiece(key, index);
+      if (!entry) continue;
+      art[key] = entry;
+      extraPieces.push(key);
+      if (entry.full) addToCollage(collage, entry, null);
+    }
+  }
+
+  const layers = collage.childElementCount;
+  if (layers >= 3) {
+    $('cover').classList.add('has-collage');
+  } else if (!$('cover').classList.contains('has-art')) {
+    // No layers to build from: show the composed preview if there is one.
+    const preview = await loadFirst(index.preview);
+    if (preview) coverImg.src = artUrl(preview.path);
+  }
 }
 
 /** Draw a cover layer centred at (cx, cy), `h` tall (shrunk to fit maxW). */
@@ -433,7 +532,7 @@ function drawArt(key, cx, cy, h, { rot = 0, alpha = 1, maxW = Infinity } = {}) {
   }
   ctx.save();
   ctx.globalAlpha = alpha;
-  if (a.opaque) ctx.globalCompositeOperation = 'multiply';
+  if (a.spriteOpaque) ctx.globalCompositeOperation = 'multiply';
   ctx.translate(cx, cy);
   ctx.rotate(rot);
   ctx.drawImage(s, -w / 2, -h / 2, w, h);
@@ -441,7 +540,8 @@ function drawArt(key, cx, cy, h, { rot = 0, alpha = 1, maxW = Infinity } = {}) {
   return true;
 }
 
-// Cover art: show zeal-cover.jpg when it exists, the cut-out collage otherwise.
+// Cover art: zeal-cover.jpg when it exists; otherwise the collage built from
+// the layers, then art/PREVIEW.jpg, then the cut-out labels.
 const coverImg = $('coverImg');
 coverImg.addEventListener('load', () => {
   coverImg.hidden = false;
@@ -809,7 +909,7 @@ function drawCuts(t, accent, dim = false) {
   // The cover's own cut-outs join on each beat: one focal stamp (tongue,
   // world on fire, mushrooms) and one ink piece.
   const stamps = STAMPS.filter((k) => art[k]);
-  const inks = INK_PIECES.filter((k) => art[k]);
+  const inks = [...INK_PIECES, ...extraPieces].filter((k) => art[k]);
   const place = (key, size) => {
     const h = H * size * (1 + 0.06 * level.bass + 0.05 * beatPulse);
     drawArt(key, W * (0.2 + r() * 0.6), H * (0.25 + r() * 0.5), h, { rot: (r() - 0.5) * 0.4, alpha: dim ? 0.6 : 1, maxW: W * 0.6 });
