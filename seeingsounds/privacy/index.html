@@ -13,7 +13,7 @@
     <main class="legal">
       <a class="home" href="/">Seeing Sounds</a>
       <h1>Privacy policy</h1>
-      <p class="meta">Effective November 26, 2026. Seeing Sounds is run by YEAHMEL INC LLC ("we", "us").</p>
+      <p class="meta">Effective November 29, 2026. Seeing Sounds is run by YEAHMEL INC LLC ("we", "us").</p>
 
       <p>Seeing Sounds measures the music you give it and turns those measurements into visuals. We built it to keep as little about you as possible. This policy explains what happens to your information in the web app at app.yeahmel.com and in the Seeing Sounds desktop and mobile apps.</p>
 
@@ -22,12 +22,18 @@
         <li>There are no accounts, no ads, no analytics and no tracking cookies.</li>
         <li>Audio you upload to the web app is used only to analyze it, and is deleted before the analysis runs. We do not keep your audio or your results.</li>
         <li>The desktop and mobile apps analyze your music on your own device. Your audio is not sent to us.</li>
-        <li>We do not sell or share your information.</li>
+        <li>Only if you ask for AI song feedback is your song sent to a third party, Google's Gemini API, and only for that request.</li>
+        <li>We do not sell your information.</li>
       </ul>
 
       <h2>Audio you analyze</h2>
       <p>In the web app, when you choose a track, your browser sends the audio file to our server on Google Cloud Run in the United States. The server saves it to temporary storage just long enough to read it, deletes that copy, and then calculates the analysis (such as tempo, key and beat grid) and the visualizer data from the audio held in memory. It sends the results back to your browser and keeps nothing once the request is finished. If our server cannot be reached, your browser does the analysis itself and nothing is uploaded.</p>
       <p>In the desktop and mobile apps, all analysis happens on your device.</p>
+
+      <h2 id="ai-song-feedback">AI song feedback</h2>
+      <p>The web app can give detailed, AI-written feedback on a song. This happens only when you press "Get detailed feedback". Your browser then sends the song, together with any lyrics or notes you typed, to our server, which measures it as above and sends the audio, your lyrics and notes, and the measurements to Google's Gemini API. Gemini writes the feedback, and our server passes it to your browser.</p>
+      <p>Our server deletes its copy of the song when the request finishes, and asks Google to delete the uploaded file as soon as the feedback is written (Google otherwise removes such files within 48 hours). We use a paid Gemini API account, under which Google says it does not use your audio, lyrics or the feedback to improve its products; Google may keep request data for a limited time to detect abuse, under the <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a> and Google's privacy policy. We do not keep your song, your lyrics or the feedback.</p>
+      <p>The desktop and mobile apps do not offer AI feedback, so nothing is sent from them.</p>
 
       <h2>Videos and reports you export</h2>
       <p>Videos and JSON reports are made on your device and saved or shared only where you choose. They are not uploaded to us.</p>
@@ -45,7 +51,7 @@
       <p>Seeing Sounds is not directed at children under 13, and we do not knowingly collect information from them.</p>
 
       <h2>Changes to this policy</h2>
-      <p>If we add a feature that handles your information differently, such as AI-written feedback on a song, we will update this policy and the effective date before that feature uses your audio.</p>
+      <p>If we add a feature that handles your information differently, we will update this policy and the effective date before that feature uses your information.</p>
 
       <h2>Contact</h2>
       <p>Questions about privacy: <a href="mailto:hello@yeahmel.com">hello@yeahmel.com</a>, YEAHMEL INC LLC.</p>

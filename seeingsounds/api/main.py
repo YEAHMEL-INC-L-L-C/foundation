@@ -3,6 +3,10 @@
 GET  /             the React app (built into dist/ by `npm run build`)
 POST /api/analyze  math_engine.py report for the uploaded audio
 POST /api/visual   visual_engine.py color and motion frames for the uploaded audio
+POST /api/feedback detailed song feedback from Gemini (ai_provider.py), grounded
+                   in the math engine's measurements; multipart form with the
+                   audio plus optional title, lyrics and notes
+GET  /api/feedback/status  whether feedback is turned on
 GET  /api/health   liveness check
 
 Audio is sent as the raw request body (WAV, FLAC, OGG or MP3), of any size.
@@ -13,8 +17,11 @@ Cloud Run caps HTTP/1 request bodies at 32 MiB, so deploy with --use-http2
 (the container serves HTTP/2 cleartext through Hypercorn). See docs/cloud-run.md.
 """
 import os
+import shutil
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, Query, Request
@@ -28,6 +35,7 @@ if str(ROOT) not in sys.path:
 
 import math_engine  # noqa: E402
 import visual_engine  # noqa: E402
+from api import ai_provider  # noqa: E402
 
 # Optional upload cap in bytes; 0 (the default) means no limit.
 MAX_BODY_BYTES = int(os.environ.get("MAX_BODY_BYTES", "0"))
@@ -104,6 +112,78 @@ async def visual(request: Request, fps: int = Query(visual_engine.DEFAULT_FPS, g
         return err
     mono, sr = audio
     return await run_in_threadpool(visual_engine.visual_report, mono, sr, fps)
+
+
+# Feedback costs money per song, so each instance caps it: songs longer than
+# FEEDBACK_MAX_SECONDS are refused, and at most FEEDBACK_DAILY_LIMIT requests
+# run per instance per UTC day (0 turns the cap off).
+FEEDBACK_MAX_SECONDS = float(os.environ.get("FEEDBACK_MAX_SECONDS", "900"))
+FEEDBACK_DAILY_LIMIT = int(os.environ.get("FEEDBACK_DAILY_LIMIT", "100"))
+FEEDBACK_TEXT_LIMIT = 20000
+_feedback_lock = threading.Lock()
+_feedback_day = {"day": "", "count": 0}
+AUDIO_TYPES = {".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac",
+               ".flac": "audio/flac", ".ogg": "audio/ogg", ".aiff": "audio/aiff", ".aif": "audio/aiff"}
+
+
+def _take_feedback_slot():
+    if not FEEDBACK_DAILY_LIMIT:
+        return True
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    with _feedback_lock:
+        if _feedback_day["day"] != today:
+            _feedback_day.update(day=today, count=0)
+        if _feedback_day["count"] >= FEEDBACK_DAILY_LIMIT:
+            return False
+        _feedback_day["count"] += 1
+        return True
+
+
+@app.get("/api/feedback/status")
+def feedback_status():
+    return {"enabled": ai_provider.configured(), "model": ai_provider.model_name() if ai_provider.configured() else None,
+            "max_seconds": FEEDBACK_MAX_SECONDS}
+
+
+@app.post("/api/feedback")
+async def feedback(request: Request):
+    if not ai_provider.configured():
+        return _error(503, "Song feedback isn't turned on for this server yet.")
+    try:
+        form = await request.form(max_files=1, max_fields=4)
+    except Exception:
+        return _error(400, "Send a form with the audio file in the 'audio' field.")
+    upload = form.get("audio")
+    if upload is None or isinstance(upload, str):
+        return _error(400, "Send the audio file in the 'audio' field.")
+    text = {k: str(form.get(k) or "")[:FEEDBACK_TEXT_LIMIT] for k in ("title", "lyrics", "notes")}
+    name = upload.filename or "song.wav"
+    suffix = Path(name).suffix.lower()
+    mime = AUDIO_TYPES.get(suffix) or (upload.content_type if (upload.content_type or "").startswith("audio/") else "audio/wav")
+    with tempfile.NamedTemporaryFile(suffix=suffix or ".audio") as tmp:
+        await run_in_threadpool(shutil.copyfileobj, upload.file, tmp)
+        tmp.flush()
+        await upload.close()
+        if MAX_BODY_BYTES and tmp.tell() > MAX_BODY_BYTES:
+            return _too_large()
+        try:
+            mono, sr = await run_in_threadpool(math_engine.read_mono, tmp.name)
+        except Exception as exc:
+            return _error(400, f"Could not read this audio: {exc}")
+        if len(mono) / sr > FEEDBACK_MAX_SECONDS:
+            return _error(413, f"Feedback takes songs up to {int(FEEDBACK_MAX_SECONDS // 60)} minutes.")
+        if not _take_feedback_slot():
+            return _error(429, "Today's song feedback limit is reached. Try again tomorrow.")
+        report = await run_in_threadpool(math_engine.analyze_samples, mono, sr, name)
+        del mono
+        facts = ai_provider.measured_facts(report)
+        try:
+            result = await run_in_threadpool(
+                ai_provider.song_feedback, tmp.name, mime, facts, text["title"] or Path(name).stem, text["lyrics"], text["notes"]
+            )
+        except ai_provider.FeedbackUnavailable as exc:
+            return _error(502, str(exc))
+    return {"feedback": result, "measured": facts, "model": ai_provider.model_name()}
 
 
 ART_EXTENSIONS = {".png", ".webp", ".jpg", ".jpeg"}

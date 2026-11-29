@@ -1,5 +1,7 @@
 fastapi==0.165.0
+google-genai==3.4.0
 hypercorn==0.18.0
 numpy==2.5.5
+python-multipart==0.0.34
 scipy==1.18.1
 soundfile==0.14.0
