@@ -583,13 +583,7 @@ function drawArt(key, cx, cy, h, { rot = 0, alpha = 1, maxW = Infinity } = {}) {
   return true;
 }
 
-// Cover art: zeal-cover.jpg when it exists; otherwise the collage built from
-// the layers, then the cut-out labels.
-const coverImg = $('coverImg');
-coverImg.addEventListener('load', () => {
-  coverImg.hidden = false;
-  $('cover').classList.add('has-art');
-});
+// Cover art: the collage is built only from the layer files the server lists.
 
 // ------------------------------------------------------------ the analysis
 // Smoothed band levels (0..1) and a beat detector on the low end.
