@@ -112,17 +112,12 @@ a { color: inherit; }
 .btn-frame { background: transparent; color: var(--paper); }
 .btn:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--yellow); }
 
-/* Cover: the real art when present, a cut-out collage otherwise. */
+/* Cover: the collage of the cover's own layers; a plain frame until it loads. */
 .cover { position: relative; margin: 0; aspect-ratio: 1; border: var(--frame) solid var(--paper); box-shadow: 14px 14px 0 var(--teal); background: var(--ink); overflow: hidden; }
-#coverImg { display: block; width: 100%; height: 100%; object-fit: cover; }
-.cover-fallback { position: absolute; inset: 0; background: radial-gradient(circle at 30% 30%, rgba(252, 4, 113, 0.35), transparent 55%), radial-gradient(circle at 75% 75%, rgba(1, 169, 158, 0.3), transparent 50%), var(--ink); }
-.cover-fallback::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1.3px, transparent 1.7px); background-size: 8px 8px; }
-.cover.has-art .cover-fallback { display: none; }
 
 /* Collage built from the cover's cut-out layers (./art/), on white paper. */
 .collage { position: absolute; inset: 0; display: none; background: var(--paper); }
 .cover.has-collage .collage { display: block; }
-.cover.has-collage .cover-fallback, .cover.has-art .collage { display: none; }
 .layer { position: absolute; display: block; pointer-events: none; user-select: none; }
 /* Cover-sized layers already have their piece in place: stack them full size. */
 .layer.full { top: 0; left: 0; right: auto; bottom: auto; width: 100%; height: 100%; }
@@ -151,10 +146,6 @@ a { color: inherit; }
 .k-CROSS { top: 35%; right: 13%; width: 15%; }
 .k-BULLETS { top: 63%; left: 12%; width: 9%; }
 .k-PARENTAL_ADVISORY { bottom: 1.5%; left: 44.5%; width: 11%; }
-.cut { position: absolute; z-index: 1; padding: 0.15em 0.4em; font-family: var(--display); line-height: 1; }
-.c1 { top: 18%; left: 10%; font-size: clamp(3rem, 9vw, 6rem); background: var(--paper); color: var(--ink); transform: rotate(-4deg); }
-.c2 { top: 52%; right: 8%; font-size: clamp(1rem, 2.6vw, 1.6rem); background: var(--red); color: var(--paper); transform: rotate(3deg); }
-.c3 { bottom: 12%; left: 14%; font-size: clamp(0.85rem, 2vw, 1.2rem); background: var(--yellow); color: var(--ink); transform: rotate(-2deg); }
 
 /* Stage */
 .stage-wrap { max-width: 1180px; margin: 1.5rem auto 0; padding: 0 clamp(1rem, 4vw, 2.5rem); }

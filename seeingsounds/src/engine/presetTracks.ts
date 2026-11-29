@@ -79,7 +79,8 @@ export const PRESETS: PresetSpec[] = [
     ],
     kick: 'x---x---x---x---',
     snare: '----------------',
-    hat: '--x---x---x---x-',
+    // Hats on the beat: off-beat eighths would make the groove read as 150.
+    hat: 'x---x---x---x---',
     arp: 'x---x---x---x---',
     pad: 0.14,
     bass: 0.22,

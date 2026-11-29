@@ -47,8 +47,8 @@ gcloud run deploy seeing-sounds \
   --region us-central1 \
   --allow-unauthenticated \
   --use-http2 \
-  --memory 1Gi \
-  --cpu 1 \
+  --memory 8Gi \
+  --cpu 4 \
   --concurrency 4 \
   --timeout 3600 \
   --min-instances 0 \
@@ -65,9 +65,12 @@ gcloud run deploy seeing-sounds \
   nothing for compute.
 - `--max-instances 3` caps cost during a traffic spike. Raise it as real
   traffic grows.
-- `--memory 1Gi` covers songs up to roughly 300 MB of WAV. Raise it (up to
-  32Gi) for very long hi-res files, or lower `--concurrency` so fewer large
-  uploads share one instance.
+- `--memory 8Gi --cpu 4` leaves room for long hi-res WAVs and for heavier
+  analysis, such as stem separation, later. The flags are part of every
+  deploy, so keep them in step with the service: a deploy that omits or lowers
+  them shrinks it. An active instance bills for all four CPUs and 8 GiB, so
+  with `--min-instances 0` an idle service still costs nothing for compute.
+  Lower `--concurrency` so fewer large uploads share one instance.
 
 Also set a budget alert (Billing, then Budgets & alerts) so you get an email
 before spending passes an amount you choose.

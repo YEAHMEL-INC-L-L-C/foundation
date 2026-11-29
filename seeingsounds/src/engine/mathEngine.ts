@@ -1,6 +1,7 @@
 import { computeDetailedAnalysis, NOTES } from './detailedAnalysis.ts';
 import type { DetailedAnalysis, DetailedSeries } from './detailedAnalysis.ts';
 import { createRfftPlan, hanning, rfftFreqs, rfftMagnitude } from './fft.ts';
+import { estimateTempo, keyChroma } from './keyTempo.ts';
 
 export { NOTES };
 
@@ -60,13 +61,6 @@ function populationStd(arr: Float64Array): number {
     sq += d * d;
   }
   return Math.sqrt(sq / arr.length);
-}
-
-function median(values: number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 // Mirrors scipy.signal.find_peaks(x, distance=..., prominence=...)
@@ -150,22 +144,9 @@ export function analyzeAudioSamples(
   const plan = createRfftPlan(win);
   const freqs = rfftFreqs(win, 1.0 / sr);
 
-  const maskIndices: number[] = [];
-  const pitchClasses: number[] = [];
-  for (let k = 0; k < freqs.length; k++) {
-    const f = freqs[k];
-    if (f >= 55.0 && f <= 4186.0) {
-      maskIndices.push(k);
-      const midi = Math.round(69.0 + 12.0 * Math.log2(f / 440.0));
-      pitchClasses.push(((midi % 12) + 12) % 12);
-    }
-  }
-
   const times: number[] = [];
   const rv: number[] = [];
   const cv: number[] = [];
-  const ch = new Float64Array(12);
-  const frameChroma: Float64Array[] = [];
   const lowBand: number[] = [];
   const windowed = new Float64Array(win);
 
@@ -191,14 +172,12 @@ export function analyzeAudioSamples(
     let low = 0;
     for (let k = 0; k < mag.length && freqs[k] < LOW_BAND_HZ; k++) low += mag[k];
     lowBand.push(low);
-
-    const fc = new Float64Array(12);
-    for (let m = 0; m < maskIndices.length; m++) {
-      fc[pitchClasses[m]] += mag[maskIndices[m]];
-    }
-    for (let p = 0; p < 12; p++) ch[p] += fc[p];
-    frameChroma.push(fc);
   }
+
+  // Key chroma comes from its own long-window analysis (keyTempo.ts).
+  const frameChroma = keyChroma(mono, sr, hop, win, times.length);
+  const ch = new Float64Array(12);
+  for (const fc of frameChroma) for (let p = 0; p < 12; p++) ch[p] += fc[p];
 
   const maxR = rv.length > 0 ? Math.max(...rv) : 0;
   const maxC = cv.length > 0 ? Math.max(...cv) : 0;
@@ -222,13 +201,7 @@ export function analyzeAudioSamples(
   const pks = findPeaks(ed, minDistance, minProminence);
   const ons = pks.map((k) => times[k]);
 
-  let bpm = 0.0;
-  if (ons.length >= 2) {
-    const diffs: number[] = [];
-    for (let i = 1; i < ons.length; i++) diffs.push(ons[i] - ons[i - 1]);
-    const med = median(diffs);
-    if (med > 0) bpm = roundTo(60.0 / med, 2);
-  }
+  let bpm = ons.length >= 2 ? estimateTempo(mono, sr) : 0.0;
   while (bpm > 180.0) bpm = roundTo(bpm / 2.0, 2);
   while (bpm > 0.0 && bpm < 65.0) bpm = roundTo(bpm * 2.0, 2);
 
