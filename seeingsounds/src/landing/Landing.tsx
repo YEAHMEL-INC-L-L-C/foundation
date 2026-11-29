@@ -35,6 +35,9 @@ export function TopBar({
           <span className="font-wordmark text-xl text-[#f0e4cd]">Seeing Sounds</span>
         </a>
         <nav className="flex items-center gap-5 text-sm text-[#b8ab92]" aria-label="Primary">
+          <a href="/zeal/" className="font-semibold text-[#fac814] hover:text-[#f0e4cd]">
+            ZEAL
+          </a>
           <a href="#presets" className="hidden hover:text-[#f0e4cd] sm:inline">
             Presets
           </a>
@@ -144,6 +147,9 @@ export function Hero({
           </a>
         </div>
         <p className="mt-4 text-sm text-[#9c8f78]">Sound plays only when you press play.</p>
+        <a href="/zeal/" className="mt-6 inline-flex items-center gap-2 border-2 border-[#f0e4cd] px-3 py-1.5 text-sm font-semibold hover:bg-[#f0e4cd] hover:text-[#0e0d0b]">
+          New: ZEAL by YeahMel, the launch lineup
+        </a>
       </div>
       <HeroStage design={design} mark={mark} onPlay={onLaunch} busy={busy} />
     </section>
