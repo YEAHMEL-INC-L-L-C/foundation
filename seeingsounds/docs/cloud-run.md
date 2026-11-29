@@ -75,6 +75,40 @@ gcloud run deploy seeing-sounds \
 Also set a budget alert (Billing, then Budgets & alerts) so you get an email
 before spending passes an amount you choose.
 
+## Song feedback (Gemini)
+
+"Get detailed feedback" in the studio sends the song, any lyrics and notes, and
+the engine's measurements to the Gemini API (`api/ai_provider.py`). It stays off
+until the server has a key: `/api/feedback/status` reports `enabled: false` and
+the studio hides the panel.
+
+1. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey)
+   on a project with billing turned on. The privacy policy promises the paid
+   tier, under which Google does not use the audio to improve its products; a
+   free-tier key would break that promise.
+2. Store it in Secret Manager (paste the key when prompted, then press Ctrl-D):
+
+   ```bash
+   gcloud secrets create gemini-api-key --data-file=-
+   ```
+
+3. Let the service read it:
+
+   ```bash
+   gcloud secrets add-iam-policy-binding gemini-api-key \
+     --member="serviceAccount:$(gcloud projects describe $(gcloud config get-value project) --format='value(projectNumber)')-compute@developer.gserviceaccount.com" \
+     --role=roles/secretmanager.secretAccessor
+   ```
+
+4. Add `--set-secrets GEMINI_API_KEY=gemini-api-key:latest` to the deploy
+   command. Later deploys keep it.
+
+Optional settings (`--update-env-vars`): `GEMINI_MODEL` (default
+`gemini-3.8-flash`), `FEEDBACK_MAX_SECONDS` (default 900, longer songs are
+refused) and `FEEDBACK_DAILY_LIMIT` (default 100 requests per instance per UTC
+day; 0 turns the cap off). Each request costs Gemini tokens for the audio
+(roughly 32 per second) plus the written feedback; set a budget alert.
+
 ## Custom domain (app.yeahmel.com)
 
 Cloud Run domain mapping is free and supports `us-central1`. Google labels it

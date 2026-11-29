@@ -16,7 +16,8 @@ import type { LucideIcon } from 'lucide-react';
 import { NOTES } from './engine/mathEngine.ts';
 import type { MathEngineAnalysis } from './engine/mathEngine.ts';
 import type { PhraseShape } from './engine/detailedAnalysis.ts';
-import { analyzeTrack, renderPresetInWorker } from './engine/analysisClient.ts';
+import { analyzeTrack, isNativeApp, renderPresetInWorker } from './engine/analysisClient.ts';
+import SongFeedback from './feedback/SongFeedback.tsx';
 import { PRESETS } from './engine/presetTracks.ts';
 import type { PresetId } from './engine/presetTracks.ts';
 import { Hero, InfoSections, PresetStrip, TopBar } from './landing/Landing.tsx';
@@ -404,9 +405,9 @@ export default function App() {
           </div>
 
           <section>
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display-wide text-xl">Timeline</h2>
-              <div className="flex gap-4 text-xs text-[#9c8f78]">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#9c8f78]">
                 <span><span className="text-[#5e8ca8]">━</span> Brightness</span>
                 <span><span className="text-[#e8a84c]">━</span> Energy</span>
                 <span><span className="text-[#e2725b]">━</span> Tension</span>
@@ -523,6 +524,10 @@ export default function App() {
               ))}
             </div>
           </section>
+
+          {audioFile && !isNativeApp() && !PRESETS.some((p) => `${p.name}.wav` === audioFile.name) && (
+            <SongFeedback file={audioFile} onSeek={seek} />
+          )}
         </main>
       )}
 
