@@ -128,25 +128,29 @@ a { color: inherit; }
 .layer.full { top: 0; left: 0; right: auto; bottom: auto; width: 100%; height: 100%; }
 /* JPG layers have white paper instead of transparency; multiply drops it out. */
 .layer.opaque { mix-blend-mode: multiply; }
-.l-sky-1 { top: 0; left: 0; width: 40%; z-index: 1; }
-.l-sky-2 { top: 0; left: 30%; width: 44%; z-index: 1; }
-.l-sky-3 { top: 0; right: 0; width: 40%; z-index: 1; }
-.l-swirls { top: 0; left: 0; width: 36%; z-index: 2; }
-.l-fireworks-wave { top: 16%; left: 0; height: 52%; z-index: 2; }
-.l-plaster-edge { top: 9%; right: 0; height: 58%; z-index: 2; }
-.l-cards-a { top: 38%; left: 0; height: 62%; z-index: 3; }
-.l-clouds-etched { bottom: 5%; left: 0; width: 38%; z-index: 4; }
-.l-mushrooms { bottom: 6%; right: 0; width: 30%; z-index: 4; }
-.l-lilies { bottom: 6%; left: 33%; width: 44%; z-index: 5; }
-.l-roses-a { bottom: 0; left: 0; width: 56%; z-index: 6; }
-.l-roses-b { bottom: 0; right: 0; width: 56%; z-index: 6; }
-.l-hands { top: 3%; left: 28%; width: 42%; z-index: 7; }
-.l-crown { top: 20%; left: 39%; width: 22%; z-index: 7; }
-.l-mouth { top: 42%; left: 36%; width: 28%; z-index: 7; }
-.l-globe-cold { top: 31%; left: 10%; width: 13%; z-index: 7; }
-.l-cross { top: 35%; right: 13%; width: 15%; z-index: 7; }
-.l-bullets { top: 63%; left: 12%; width: 9%; z-index: 8; }
-.l-parental-advisory { bottom: 1.5%; left: 44.5%; width: 11%; z-index: 9; }
+/* Hand positions (as on the cover) for pieces without an exactly
+   cover-sized full-canvas layer; stacking order is set from app.js. */
+.k-BACKGROUND, .k-BACKGROUND_2 { inset: 0; width: 100%; height: 100%; }
+.k-PIECE_OF_SKY_3 { top: 0; left: 0; width: 42%; }
+.k-PIECE_OF_SKY { top: 0; left: 30%; width: 40%; }
+.k-PIECE_OF_SKY_2 { top: 0; right: 0; width: 45%; }
+.k-PIECE_OF_SKY_4 { top: 0; left: 0; width: 32%; }
+.k-BLUE_WAVE { top: 16%; left: 0; height: 42%; }
+.k-WATER_WAVE { top: 14%; right: 0; height: 46%; }
+.k-CARDS { top: 38%; left: 0; height: 62%; }
+.k-CARDS_2 { bottom: 0; left: 0; height: 50%; }
+.k-CLOUDS { bottom: 3%; left: 0; width: 38%; }
+.k-MUSHROOMS { bottom: 5%; right: 0; width: 30%; }
+.k-FLOWERS { bottom: 5%; left: 33%; width: 45%; }
+.k-ROSES { bottom: 0; left: 0; width: 52%; }
+.k-ROSES_2 { bottom: 0; right: 0; width: 52%; }
+.k-HANDS { top: 2%; left: 27%; width: 44%; }
+.k-CROWN { top: 20%; left: 40%; width: 22%; }
+.k-TOUNGE { top: 42%; left: 36%; width: 28%; }
+.k-WORLD_ON_FIRE { top: 31%; left: 10%; width: 13%; }
+.k-CROSS { top: 35%; right: 13%; width: 15%; }
+.k-BULLETS { top: 63%; left: 12%; width: 9%; }
+.k-PARENTAL_ADVISORY { bottom: 1.5%; left: 44.5%; width: 11%; }
 .cut { position: absolute; z-index: 1; padding: 0.15em 0.4em; font-family: var(--display); line-height: 1; }
 .c1 { top: 18%; left: 10%; font-size: clamp(3rem, 9vw, 6rem); background: var(--paper); color: var(--ink); transform: rotate(-4deg); }
 .c2 { top: 52%; right: 8%; font-size: clamp(1rem, 2.6vw, 1.6rem); background: var(--red); color: var(--paper); transform: rotate(3deg); }
