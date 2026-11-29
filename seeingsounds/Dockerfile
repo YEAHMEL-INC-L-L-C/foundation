@@ -9,6 +9,8 @@ RUN npm ci --no-audit --no-fund
 COPY index.html vite.config.ts tsconfig.json ./
 COPY privacy ./privacy
 COPY terms ./terms
+COPY zeal ./zeal
+COPY public ./public
 COPY src ./src
 RUN npm run build
 

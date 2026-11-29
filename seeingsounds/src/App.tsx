@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, MouseEvent } from 'react';
 import {
   CircleCheck,
@@ -16,13 +16,14 @@ import type { LucideIcon } from 'lucide-react';
 import { NOTES } from './engine/mathEngine.ts';
 import type { MathEngineAnalysis } from './engine/mathEngine.ts';
 import type { PhraseShape } from './engine/detailedAnalysis.ts';
-import { encodeMonoWav } from './engine/wavParser.ts';
-import { generateDeterministicTestTrack } from './engine/sampleTrack.ts';
-import { analyzeTrack } from './engine/analysisClient.ts';
+import { analyzeTrack, renderPresetInWorker } from './engine/analysisClient.ts';
+import { PRESETS } from './engine/presetTracks.ts';
+import type { PresetId } from './engine/presetTracks.ts';
+import { Hero, InfoSections, PresetStrip, TopBar } from './landing/Landing.tsx';
+import markUrl from './visualizer/ss-mark.png';
 import type { AnalysisSource } from './engine/analysisClient.ts';
 import type { VisualReport } from './engine/visualizerMath.ts';
 import Visualizer from './visualizer/Visualizer.tsx';
-import GlassLogo from './visualizer/GlassLogo.tsx';
 import DesignPanel from './design/DesignPanel.tsx';
 import { loadDesign, saveDesign } from './design/settings.ts';
 import type { DesignSettings } from './design/settings.ts';
@@ -178,6 +179,13 @@ export default function App() {
   const [dragging, setDragging] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [design, setDesign] = useState<DesignSettings>(loadDesign);
+  const [presetBusy, setPresetBusy] = useState<PresetId | null>(null);
+  const playWhenReady = useRef(false);
+  const mark = useMemo(() => {
+    const img = new Image();
+    img.src = markUrl;
+    return img;
+  }, []);
 
   useEffect(() => saveDesign(design), [design]);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -217,18 +225,38 @@ export default function App() {
     }
   }, []);
 
-  const loadSample = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { mono, sr } = generateDeterministicTestTrack();
-      const wav = encodeMonoWav(mono, sr);
-      await analyzeFile(new File([wav], 'zeal_92bpm_fsharp_minor.wav', { type: 'audio/wav' }));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load the sample track.');
-      setLoading(false);
-    }
-  }, [analyzeFile]);
+  // Presets: render the groove in the worker, analyze it like any upload,
+  // then open it in the studio and start playing.
+  const loadPreset = useCallback(
+    async (id: PresetId) => {
+      const spec = PRESETS.find((p) => p.id === id);
+      if (!spec) return;
+      setPresetBusy(id);
+      setError(null);
+      document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      try {
+        const { wav } = await renderPresetInWorker(id);
+        playWhenReady.current = true;
+        await analyzeFile(new File([wav], `${spec.name}.wav`, { type: 'audio/wav' }));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not load the preset.');
+      } finally {
+        setPresetBusy(null);
+      }
+    },
+    [analyzeFile]
+  );
+
+  const launch = useCallback(() => void loadPreset('pulse-grid'), [loadPreset]);
+
+  // Start playback once a preset's audio is in place. Browsers that require
+  // a direct tap to play sound refuse silently; the play button still works.
+  useEffect(() => {
+    if (!audioUrl || !playWhenReady.current) return;
+    playWhenReady.current = false;
+    const audio = audioRef.current;
+    if (audio) void audio.play().catch(() => {});
+  }, [audioUrl]);
 
   const onDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -269,15 +297,14 @@ export default function App() {
   const maxErrorMs = analysis ? Math.max(analysis.integrity.error_ms, analysis.integrity.phrase_error_ms) : 0;
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-10 flex items-center gap-4">
-        <GlassLogo size={64} report={visual} audioRef={audioRef} design={design} />
-        <div>
-          <h1 className="font-wordmark text-4xl leading-none text-[#f0e4cd] sm:text-5xl">Seeing Sounds</h1>
-          <p className="mt-2 text-sm text-[#b8ab92]">See exactly what you hear.</p>
-        </div>
-      </header>
+    <div>
+      <TopBar onLaunch={launch} report={visual} audioRef={audioRef} design={design} />
+      <Hero onLaunch={launch} busy={presetBusy !== null} design={design} mark={mark} />
+      <PresetStrip onPick={(id) => void loadPreset(id)} busyId={presetBusy} />
 
+      <section id="studio" className="mx-auto max-w-5xl scroll-mt-20 px-5 py-12">
+      <h2 className="font-display-wide mb-2 text-[clamp(1.6rem,3vw,2.25rem)]">Studio</h2>
+      <p className="mb-5 max-w-prose text-[#b8ab92]">Upload your own track, or pick a preset above. Everything below is measured from the audio.</p>
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -307,14 +334,9 @@ export default function App() {
           >
             Choose file
           </button>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => void loadSample()}
-            className="flex items-center gap-2 rounded-lg border border-[#2a261f] px-4 py-2 hover:bg-[#1e1a12] disabled:opacity-50"
-          >
-            <Music className="h-4 w-4" /> Try the sample track
-          </button>
+          <a href="#presets" className="flex items-center gap-2 rounded-lg border border-[#2a261f] px-4 py-2 hover:bg-[#1e1a12]">
+            <Music className="h-4 w-4" /> Try a preset
+          </a>
         </div>
         <input ref={inputRef} type="file" accept="audio/*,.wav" className="hidden" onChange={onPick} />
       </div>
@@ -504,7 +526,11 @@ export default function App() {
         </main>
       )}
 
-      <footer className="mt-16 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#2a261f] pt-6 text-sm text-[#9c8f78]">
+      </section>
+
+      <InfoSections onLaunch={launch} />
+
+      <footer className="mx-auto flex max-w-6xl flex-wrap gap-x-5 gap-y-2 border-t border-[#2a261f] px-5 py-6 text-sm text-[#9c8f78]">
         <span>© 2026 YEAHMEL INC LLC</span>
         <a href="/privacy/" className="hover:text-[#f0e4cd]">
           Privacy policy
@@ -514,6 +540,9 @@ export default function App() {
         </a>
         <a href="https://www.yeahmel.com" target="_blank" rel="noreferrer" className="hover:text-[#f0e4cd]">
           yeahmel.com
+        </a>
+        <a href="mailto:hello@yeahmel.com" className="hover:text-[#f0e4cd]">
+          Contact
         </a>
       </footer>
     </div>

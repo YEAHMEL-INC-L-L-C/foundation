@@ -13,3 +13,11 @@ assets/
 # Node
 node_modules/
 dist/
+
+# ZEAL page: music and cover art are deployed with the site but never
+# committed. Put them in public/zeal/ on the machine you deploy from.
+public/zeal/audio/*
+!public/zeal/audio/README.md
+public/zeal/zeal-cover.jpg
+public/zeal/art/*
+!public/zeal/art/README.md
