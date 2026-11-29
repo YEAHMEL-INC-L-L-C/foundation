@@ -26,25 +26,24 @@ const MODES = {
   auto: { label: 'Motion picked as it plays', group: null },
 };
 
-// The ZEAL tracklist in order. Tracks without a title are not shown until
-// their title is filled in. "auto" picks a mode from the track's measured
-// energy and beat rate during the first seconds of playback.
+// The ZEAL tracklist in order, with the motion each track's energy calls for.
+// A track without a title is not shown; "auto" picks a mode from the
+// track's measured energy and beat rate during its first seconds.
 const TRACKS = [
   { n: 1, title: 'EACH ONE', mode: 'particles', launch: true, accent: PALETTE.teal },
   { n: 2, title: 'LIT FA THE NIGHT', mode: 'cuts', launch: true, accent: PALETTE.red },
-  { n: 3, title: null, mode: 'auto' },
+  { n: 3, title: 'WE LIKE TO PARTY', mode: 'cuts' }, // high-energy party
   { n: 4, title: 'GDB', feat: 'feat. HOODIE BK', mode: 'bars', launch: true, accent: PALETTE.yellow },
-  { n: 5, title: null, mode: 'auto' },
-  { n: 6, title: null, mode: 'auto' },
-  { n: 7, title: null, mode: 'auto' },
-  { n: 8, title: null, mode: 'auto' },
-  { n: 9, title: null, mode: 'auto' },
+  { n: 5, title: 'IDK ABOUT YOU', mode: 'bars' }, // heavy sub-bass, gritty bounce
+  { n: 6, title: "AIN'T SHIT CHANGED", mode: 'bars' }, // swagger
+  { n: 7, title: 'A.M.', feat: 'feat. GODXENO', mode: 'bursts' }, // dark, melodic bounce
+  { n: 8, title: "SUM' DIFFERENT", mode: 'particles' }, // moody, late-night
+  { n: 9, title: 'ONE THING', feat: 'feat. HOODIE BK', mode: 'rings' }, // reflective, soulful
   { n: 10, title: 'JUST CHATTIN’ 3', mode: 'bursts', launch: true, accent: PALETTE.pink, focal: 'TOUNGE' },
   { n: 11, title: 'CUTTIN TIES', mode: 'bars-cuts', launch: true, accent: PALETTE.green },
   { n: 12, title: 'WHAT IT TOOK', mode: 'bursts', launch: true, accent: PALETTE.yellow, focal: 'WORLD_ON_FIRE' },
-  { n: 13, title: null, mode: 'auto' },
-  // Measured at 150 BPM with a dense, driving beat: high-drive.
-  { n: 14, title: 'BAD THINGS', mode: 'cuts', accent: PALETTE.red },
+  { n: 13, title: 'SOUTH HIGH', mode: 'rings' }, // deep, heavy, candid
+  { n: 14, title: 'BAD THINGS', mode: 'rings', accent: PALETTE.red }, // stripped-back closer
 ];
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -211,17 +210,21 @@ function loadTrack(index, play = false) {
   available = false;
   stageNote.textContent = '';
   let attempt = 0;
+  // File names may use straight (') or curly (’) apostrophes; try both.
+  const base = fileBase(t);
+  const bases = [...new Set([base, base.replace(/’/g, "'"), base.replace(/'/g, '’')])];
+  const audioNames = EXTENSIONS.flatMap((ext) => bases.map((b) => `${b}.${ext}`));
   return new Promise((resolve) => {
     const tryNext = () => {
       if (token !== loadToken) return resolve(false);
-      if (attempt >= EXTENSIONS.length) {
+      if (attempt >= audioNames.length) {
         audio.removeAttribute('src');
         audio.load();
         stageNote.textContent = `The audio for #${pad2(t.n)} isn't uploaded yet. Here's a preview of its motion.`;
         resolve(false);
         return;
       }
-      const url = AUDIO_DIR + encodeURIComponent(`${fileBase(t)}.${EXTENSIONS[attempt++]}`);
+      const url = AUDIO_DIR + encodeURIComponent(audioNames[attempt++]);
       const onOk = () => {
         cleanup();
         if (token !== loadToken) return resolve(false);
