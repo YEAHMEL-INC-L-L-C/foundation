@@ -12,7 +12,13 @@ Seeing Sounds inside a DAW. A CLAP effect that:
   heard in, and shows the last 8 bars as a strip (brighter = louder);
 - **Save chords as MIDI** writes the mapped bars, one chord per bar at the
   session tempo, to `Music/Seeing Sounds` in your home folder, named with the
-  bar it starts at, ready to drag into the DAW.
+  bar it starts at, ready to drag into the DAW;
+- **Song feedback** (second tab): records a take of the song as it plays and,
+  when you press **Get detailed feedback**, sends it with any title, lyrics and
+  notes to the Seeing Sounds server (`app.yeahmel.com/api/feedback`, the same
+  AI feedback as the web app). The answer covers feeling, lyrics, delivery,
+  mainstream appeal, mix notes and next steps, and can be copied or saved as
+  text next to the MIDI files.
 
 Key and tempo reset each time playback starts; the bar map builds up over
 plays until you press **Clear bars**. Chord reading on full mixes is a guide,
@@ -42,6 +48,13 @@ installed plugins**. Seeing Sounds is then under **Effects**: put it on a mixer
 insert (the master to read the whole beat, or one track), open it, and press
 play. FL's playlist bars match the bar numbers in the strip, so a saved MIDI file
 "from bar 9" goes at bar 9.
+
+For feedback, put it on the **master**, open **Song feedback**, press
+**Record a take**, play the song from the top, and stop at the end (or press
+**Stop**). The take is mono at about 22 kHz, up to 15 minutes, and stays in
+memory until you send it. Nothing is uploaded until you press **Get detailed
+feedback**; see the [privacy policy](https://app.yeahmel.com/privacy/#ai-song-feedback).
+Set `SEEING_SOUNDS_SERVER` to point the plug-in at another server for testing.
 
 The tempo and key code (`src/analysis.rs`) is a port of `estimate_tempo`,
 `key_chroma` and `estimate_key` in `../math_engine.py`, with the same constants

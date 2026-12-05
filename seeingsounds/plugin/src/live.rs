@@ -6,6 +6,7 @@
 //! mutex that only this thread and the GUI touch (never the audio thread).
 
 use crate::analysis::{Analyzer, Chord, QUALITIES};
+use crate::recorder::{Recorder, Take};
 use nih_plug::prelude::AtomicF32;
 use rtrb::{Consumer, Producer, RingBuffer};
 use std::collections::BTreeMap;
@@ -97,6 +98,14 @@ pub struct Readings {
     pub spectrum: [AtomicF32; BANDS],
     /// Bar index (0 = the host's bar 1) -> what was heard in it.
     pub bars: Mutex<BTreeMap<i64, Bar>>,
+    /// Set by the GUI to record the next play-through for feedback; cleared
+    /// (by the GUI to stop early, or here) when the take ends.
+    pub rec_armed: AtomicBool,
+    /// Recording right now, and for how long.
+    pub rec_active: AtomicBool,
+    pub rec_seconds: AtomicF32,
+    /// The last finished take.
+    pub take: Mutex<Option<Take>>,
 }
 
 impl Readings {
@@ -197,6 +206,8 @@ fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>
     let (mut write, mut filled, mut since, mut since_chord, mut since_spec) = (0usize, 0usize, 0usize, 0usize, 0usize);
     let mut analyzer = Analyzer::new();
     let mut window = Vec::with_capacity(cap);
+    let mut recorder = Recorder::new(sr);
+    let mut fresh: Vec<f32> = Vec::with_capacity((sr * 4.0) as usize);
     // The last `len` samples, oldest first.
     let tail = |ring: &[f32], write: usize, len: usize, out: &mut Vec<f32>| {
         out.clear();
@@ -219,12 +230,23 @@ fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>
             }
         }
         let n = rx.slots();
+        fresh.clear();
         if let Ok(chunk) = rx.read_chunk(n) {
             for v in chunk {
                 ring[write] = v;
                 write = (write + 1) % cap;
+                fresh.push(v);
             }
         }
+        let armed = out.rec_armed.load(Ordering::Relaxed);
+        if let Some(take) = recorder.feed(&fresh, armed, out.host_playing.load(Ordering::Relaxed)) {
+            if let Ok(mut t) = out.take.lock() {
+                *t = Some(take);
+            }
+            out.rec_armed.store(false, Ordering::Relaxed);
+        }
+        out.rec_active.store(recorder.active(), Ordering::Relaxed);
+        out.rec_seconds.store(recorder.seconds() as f32, Ordering::Relaxed);
         filled = (filled + n).min(cap);
         since += n;
         since_chord += n;

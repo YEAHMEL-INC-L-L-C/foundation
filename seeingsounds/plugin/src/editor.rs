@@ -5,13 +5,14 @@
 
 use crate::analysis::Chord;
 use crate::live::{chord_label, key_label, Readings, BANDS, MIN_SECONDS};
+use crate::feedback::{self, Status};
 use crate::midi;
 use nih_plug::prelude::{util, Editor};
 use nih_plug_egui::egui::{self, Color32, FontFamily, FontId, Pos2, Rect, RichText, Stroke, TextureHandle, Vec2};
 use nih_plug_egui::{create_egui_editor, EguiState};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 // The SS mark's colors on black.
@@ -72,6 +73,30 @@ pub struct UiState {
     /// Piano keys' glow, eased so chord changes fade instead of blinking.
     keys: [f32; 12],
     saved: Option<(String, Option<PathBuf>)>,
+    tab: Tab,
+    title: String,
+    lyrics: String,
+    notes: String,
+    feedback: Arc<Mutex<Status>>,
+    /// A message under the feedback (copied, saved, or an error saving).
+    fb_note: Option<(String, Option<PathBuf>)>,
+}
+
+impl UiState {
+    /// Opens a tab, optionally with feedback already in it (for the preview).
+    pub fn show(&mut self, tab: Tab, fb: Option<feedback::Feedback>) {
+        self.tab = tab;
+        if let (Some(f), Ok(mut g)) = (fb, self.feedback.lock()) {
+            *g = Status::Done(Box::new(f));
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Tab {
+    #[default]
+    Live,
+    Feedback,
 }
 
 fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
@@ -187,6 +212,200 @@ fn piano(p: &egui::Painter, r: Rect, scale: &[usize], tonic: Option<usize>, lit:
     }
 }
 
+/// "LIVE" and "SONG FEEDBACK" pills under the header; the feedback one shows
+/// a red dot while a take is recording.
+fn tabs(ui: &mut egui::Ui, s: &mut UiState, r: &Readings) {
+    ui.horizontal(|ui| {
+        for (t, label) in [(Tab::Live, "LIVE"), (Tab::Feedback, "SONG FEEDBACK")] {
+            let on = s.tab == t;
+            let mut text_ = RichText::new(label).font(text(10.5)).color(if on { WHITE } else { MUTED });
+            if t == Tab::Feedback && r.rec_active.load(Ordering::Relaxed) {
+                text_ = RichText::new(format!("● {label}")).font(text(10.5)).color(if on { WHITE } else { RED });
+            }
+            let b = egui::Button::new(text_).fill(if on { mix(CARD, PINK, 0.55) } else { CARD });
+            if ui.add(b).clicked() {
+                s.tab = t;
+            }
+        }
+    });
+}
+
+fn mmss(sec: f64) -> String {
+    let s = sec.max(0.0) as u64;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+/// A labelled paragraph, skipped when empty.
+fn para(ui: &mut egui::Ui, label: &str, body: &str) {
+    if body.trim().is_empty() {
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.label(RichText::new(format!("{label}  ")).font(text(11.0)).color(PINK));
+        ui.label(RichText::new(body).font(text(11.5)).color(WHITE));
+    });
+}
+
+fn heading(ui: &mut egui::Ui, t: &str) {
+    ui.add_space(10.0);
+    ui.label(RichText::new(t).font(text(10.0)).color(MUTED));
+    let (line, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), egui::Sense::hover());
+    gradient(ui.painter(), line, 0.6);
+    ui.add_space(4.0);
+}
+
+fn feedback_view(ui: &mut egui::Ui, r: &Readings, s: &mut UiState, playing: bool) {
+    let status = s.feedback.lock().map(|g| g.clone()).unwrap_or_default();
+    let take = r.take.lock().ok().and_then(|t| t.as_ref().map(|t| t.seconds()));
+    let recording = r.rec_active.load(Ordering::Relaxed);
+    let armed = r.rec_armed.load(Ordering::Relaxed);
+
+    egui::ScrollArea::vertical().auto_shrink([false, false]).max_height(ui.available_height() - 22.0).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        if let Status::Done(fb) = &status {
+            ui.label(RichText::new(&fb.summary).font(text(13.0)).color(WHITE));
+            heading(ui, "FEELING");
+            para(ui, "Mood", &fb.feeling.mood);
+            para(ui, "Atmosphere", &fb.feeling.atmosphere);
+            para(ui, "Energy", &fb.feeling.energy_arc);
+            heading(ui, "LYRICS");
+            para(ui, "Themes", &fb.lyrics.themes.join(" · "));
+            para(ui, "Story", &fb.lyrics.story);
+            for b in &fb.lyrics.breakdown {
+                para(ui, &format!("{}–{} {}", b.start, b.end, b.section), &b.notes);
+            }
+            for l in &fb.lyrics.standout_lines {
+                para(ui, &l.time, &format!("“{}” — {}", l.line, l.why));
+            }
+            heading(ui, "DELIVERY");
+            para(ui, "Enunciation", &fb.delivery.enunciation);
+            para(ui, "Flow", &fb.delivery.flow);
+            for c in &fb.delivery.clarity_notes {
+                para(ui, &c.time, &c.note);
+            }
+            heading(ui, "MAINSTREAM APPEAL");
+            para(ui, "Appeal", &fb.mainstream.appeal);
+            para(ui, "Hook", &fb.mainstream.hook_strength);
+            para(ui, "Lanes", &fb.mainstream.comparable_lanes.join(" · "));
+            para(ui, "Playlists", &fb.mainstream.playlist_fit.join(" · "));
+            heading(ui, "MIX");
+            for m in &fb.mix {
+                para(ui, &format!("{} {}", m.area, m.time), &format!("{} Fix: {}", m.note, m.fix));
+            }
+            heading(ui, "NEXT STEPS");
+            for (i, n) in fb.next_steps.iter().enumerate() {
+                para(ui, &format!("{}.", i + 1), n);
+            }
+            if !fb.measurement_notes.trim().is_empty() {
+                heading(ui, "ABOUT THE MEASUREMENTS");
+                ui.label(RichText::new(&fb.measurement_notes).font(text(11.0)).color(MUTED));
+            }
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                if ui.add(egui::Button::new(RichText::new("Copy").color(WHITE).font(text(12.0))).fill(PINK)).clicked() {
+                    ui.ctx().copy_text(fb.to_text(&s.title));
+                    s.fb_note = Some(("Copied.".into(), None));
+                }
+                if ui.button(RichText::new("Save as text").color(WHITE).font(text(12.0))).clicked() {
+                    s.fb_note = Some(match feedback::save_text(fb, &s.title) {
+                        Ok(p) => (format!("Saved to Music/Seeing Sounds: {}", p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()), Some(p)),
+                        Err(e) => (e, None),
+                    });
+                }
+                if let Some((_, Some(p))) = &s.fb_note {
+                    if ui.button(RichText::new("Show file").color(WHITE).font(text(12.0))).clicked() {
+                        midi::reveal(p);
+                    }
+                }
+                if ui.button(RichText::new("New take").color(WHITE).font(text(12.0))).clicked() {
+                    if let Ok(mut g) = s.feedback.lock() {
+                        *g = Status::Idle;
+                    }
+                    s.fb_note = None;
+                }
+            });
+            if let Some((msg, _)) = &s.fb_note {
+                ui.label(RichText::new(msg).font(text(10.5)).color(MUTED));
+            }
+            return;
+        }
+
+        // 1. Record a take.
+        ui.label(RichText::new("1  RECORD A TAKE").font(text(10.0)).color(MUTED));
+        ui.horizontal(|ui| {
+            if recording {
+                let t = ui.input(|i| i.time) as f32;
+                let (dot, _) = ui.allocate_exact_size(Vec2::splat(12.0), egui::Sense::hover());
+                ui.painter().circle_filled(dot.center(), 5.0, alpha(RED, 0.55 + 0.45 * (t * 4.0).sin().abs()));
+                ui.label(RichText::new(format!("Recording {}", mmss(r.rec_seconds.load(Ordering::Relaxed) as f64))).font(text(13.0)).color(WHITE));
+                if ui.button(RichText::new("Stop").color(WHITE).font(text(12.0))).clicked() {
+                    r.rec_armed.store(false, Ordering::Relaxed);
+                }
+            } else if armed {
+                ui.label(RichText::new("Armed: press play in FL from the top of the song.").font(text(12.0)).color(WHITE));
+                if ui.button(RichText::new("Cancel").color(WHITE).font(text(12.0))).clicked() {
+                    r.rec_armed.store(false, Ordering::Relaxed);
+                }
+            } else {
+                let label = if take.is_some() { "● Record again" } else { "● Record a take" };
+                if ui.add(egui::Button::new(RichText::new(label).color(WHITE).font(text(12.0))).fill(if take.is_some() { CARD } else { RED })).clicked() {
+                    r.rec_armed.store(true, Ordering::Relaxed);
+                }
+                if let Some(sec) = take {
+                    ui.label(RichText::new(format!("Take ready · {}", mmss(sec))).font(text(12.0)).color(WHITE));
+                }
+            }
+        });
+        let hint = if recording {
+            "Recording stops when playback stops."
+        } else if playing && armed {
+            "Starting…"
+        } else {
+            "Put Seeing Sounds on the master and play the whole song once."
+        };
+        ui.label(RichText::new(hint).font(text(10.5)).color(MUTED));
+
+        // 2. Words.
+        ui.add_space(8.0);
+        ui.label(RichText::new("2  TELL IT ABOUT THE SONG (OPTIONAL)").font(text(10.0)).color(MUTED));
+        ui.add(egui::TextEdit::singleline(&mut s.title).hint_text("Song title").desired_width(f32::INFINITY).font(text(12.0)));
+        ui.add(egui::TextEdit::multiline(&mut s.lyrics).hint_text("Lyrics (helps it check what it hears)").desired_rows(3).desired_width(f32::INFINITY).font(text(12.0)));
+        ui.add(egui::TextEdit::singleline(&mut s.notes).hint_text("Anything you want it to focus on?").desired_width(f32::INFINITY).font(text(12.0)));
+
+        // 3. Send.
+        ui.add_space(8.0);
+        ui.label(RichText::new("3  GET FEEDBACK").font(text(10.0)).color(MUTED));
+        match &status {
+            Status::Sending(since) => {
+                ui.horizontal(|ui| {
+                    ui.add(egui::Spinner::new().color(PINK));
+                    ui.label(RichText::new(format!("Listening… {} · this takes a minute or two", mmss(since.elapsed().as_secs_f64()))).font(text(12.0)).color(WHITE));
+                });
+            }
+            _ => {
+                let ready = take.is_some() && !recording;
+                let b = egui::Button::new(RichText::new("Get detailed feedback").color(WHITE).font(text(12.0))).fill(if ready { PINK } else { CARD });
+                if ui.add_enabled(ready, b).clicked() {
+                    if let Some(t) = r.take.lock().ok().and_then(|t| t.clone()) {
+                        feedback::send(t, s.title.clone(), s.lyrics.clone(), s.notes.clone(), s.feedback.clone());
+                    }
+                }
+                if let Status::Failed(e) = &status {
+                    ui.label(RichText::new(e).font(text(11.0)).color(RED));
+                }
+            }
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            ui.label(RichText::new("Your take, title, lyrics and notes go to Seeing Sounds and Google's Gemini API, and are deleted after. ").font(text(10.0)).color(DIM));
+            if ui.link(RichText::new("Privacy").font(text(10.0)).color(MUTED)).clicked() {
+                feedback::open_url(&format!("{}/privacy/#ai-song-feedback", feedback::server()));
+            }
+        });
+    });
+}
+
 pub fn create(state: Arc<EguiState>, r: Arc<Readings>) -> Option<Box<dyn Editor>> {
     create_egui_editor(state, UiState::default(), |ctx, s| setup(ctx, s), move |ctx, _setter, s| draw(ctx, &r, s))
 }
@@ -205,6 +424,9 @@ pub fn setup(ctx: &egui::Context, s: &mut UiState) {
 
     let mut v = egui::Visuals::dark();
     v.panel_fill = BLACK;
+    v.extreme_bg_color = CARD;
+    v.selection.bg_fill = alpha(PINK, 0.45);
+    v.selection.stroke = Stroke::new(1.0_f32, PINK);
     v.widgets.inactive.weak_bg_fill = CARD;
     v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, EDGE);
     v.widgets.hovered.weak_bg_fill = mix(CARD, PINK, 0.25);
@@ -261,166 +483,173 @@ pub fn draw(ctx: &egui::Context, r: &Readings, s: &mut UiState) {
         p.circle_filled(dot, 4.0, if playing { PINK } else { EDGE });
         p.text(dot + Vec2::new(10.0, 0.0), egui::Align2::LEFT_CENTER, if playing { "LIVE" } else { "PAUSED" },
             text(10.0), if playing { WHITE } else { MUTED });
+        ui.add_space(8.0);
+        tabs(ui, s, r);
         ui.add_space(10.0);
 
-        // Key, tempo and chord cards.
-        let packed_key = r.key.load(Ordering::Relaxed);
-        let key = key_label(packed_key);
-        let heard = r.heard_seconds.load(Ordering::Relaxed);
-        let bpm = r.bpm.load(Ordering::Relaxed);
-        let host = r.host_bpm.load(Ordering::Relaxed);
-        let packed_chord = r.chord.load(Ordering::Relaxed);
-        let chord = chord_label(packed_chord);
-        let gap = 10.0;
-        let cw = (full - 2.0 * gap) / 3.0;
-        let (row, _) = ui.allocate_exact_size(Vec2::new(full, 104.0), egui::Sense::hover());
-        let cell = |i: f32| Rect::from_min_size(row.left_top() + Vec2::new(i * (cw + gap), 0.0), Vec2::new(cw, row.height()));
-        let p = ui.painter();
+        if s.tab == Tab::Live {
+            // Key, tempo and chord cards.
+            let packed_key = r.key.load(Ordering::Relaxed);
+            let key = key_label(packed_key);
+            let heard = r.heard_seconds.load(Ordering::Relaxed);
+            let bpm = r.bpm.load(Ordering::Relaxed);
+            let host = r.host_bpm.load(Ordering::Relaxed);
+            let packed_chord = r.chord.load(Ordering::Relaxed);
+            let chord = chord_label(packed_chord);
+            let gap = 10.0;
+            let cw = (full - 2.0 * gap) / 3.0;
+            let (row, _) = ui.allocate_exact_size(Vec2::new(full, 104.0), egui::Sense::hover());
+            let cell = |i: f32| Rect::from_min_size(row.left_top() + Vec2::new(i * (cw + gap), 0.0), Vec2::new(cw, row.height()));
+            let p = ui.painter();
 
-        let k = card(p, cell(0.0), "KEY");
-        match (&key, packed_key) {
-            (Some(_), pk) => {
-                let note = crate::analysis::NOTES[(pk % 12) as usize];
-                let w = p.text(k.left_top() + Vec2::new(0.0, 20.0), egui::Align2::LEFT_TOP, note, display(28.0), WHITE).width();
-                p.text(k.left_top() + Vec2::new(w + 6.0, 32.0), egui::Align2::LEFT_TOP, if pk >= 12 { "minor" } else { "major" }, text(13.0), PINK);
-                let alt = key_label(r.runner_up.load(Ordering::Relaxed)).unwrap_or_default();
-                let conf = r.key_confidence.load(Ordering::Relaxed);
-                // Confidence as a thin gradient bar, then the runner-up.
-                let bar = Rect::from_min_size(k.left_bottom() - Vec2::new(0.0, 20.0), Vec2::new(k.width(), 3.0));
-                p.rect_filled(bar, 1.5, EDGE);
-                gradient(p, Rect::from_min_size(bar.min, Vec2::new(bar.width() * conf.clamp(0.0, 1.0), 3.0)), 1.0);
-                p.text(k.left_bottom(), egui::Align2::LEFT_BOTTOM, format!("{:.0}% · or {alt}", conf * 100.0), text(9.5), MUTED);
-            }
-            _ => {
-                let msg = if heard < MIN_SECONDS as f32 { format!("listening… {heard:.0}/{MIN_SECONDS:.0}s") } else { "no clear key".into() };
-                p.text(k.left_top() + Vec2::new(0.0, 30.0), egui::Align2::LEFT_TOP, msg, text(12.0), MUTED);
-            }
-        }
-
-        let t = card(p, cell(1.0), "TEMPO");
-        if bpm > 0.0 {
-            let whole = format!("{}", bpm.trunc() as i32);
-            let w = p.text(t.left_top() + Vec2::new(0.0, 20.0), egui::Align2::LEFT_TOP, &whole, display(28.0), WHITE).width();
-            p.text(t.left_top() + Vec2::new(w + 2.0, 32.0), egui::Align2::LEFT_TOP, format!(".{:02}", ((bpm.fract() * 100.0).round() as i32).min(99)), text(13.0), MUTED);
-        } else {
-            p.text(t.left_top() + Vec2::new(0.0, 20.0), egui::Align2::LEFT_TOP, "—", display(28.0), DIM);
-        }
-        // Beat dots, following the host's playhead.
-        let n = bpb.min(8) as usize;
-        let beat = pos.map(|b| (b.floor() as i64).rem_euclid(bpb as i64) as usize);
-        for i in 0..n {
-            let c = Pos2::new(t.left() + 4.0 + i as f32 * 12.0, t.bottom() - 26.0);
-            let on = beat == Some(i);
-            if on {
-                p.circle_filled(c, 3.0 + 4.0 * pulse, alpha(if i == 0 { RED } else { PINK }, 0.4 * pulse));
-            }
-            p.circle_filled(c, 3.0, if on { if i == 0 { RED } else { PINK } } else { EDGE });
-        }
-        if host > 0.0 {
-            let m = tempo_match(bpm, host);
-            let c = if m == "matches the session" { MUTED } else if m.is_empty() { DIM } else { PINK };
-            let line = if m.is_empty() { format!("session {host:.2}") } else { format!("session {host:.0} · {}", m.replace(" the session", "").replace("the session ", "")) };
-            p.text(t.left_bottom(), egui::Align2::LEFT_BOTTOM, line, text(9.5), c);
-        }
-
-        let c = card(p, cell(2.0), "CHORD");
-        let cc = c.left_top() + Vec2::new(0.0, 20.0);
-        match &chord {
-            Some(name) => {
-                let gal = p.layout_no_wrap(name.clone(), display(28.0), PINK);
-                glow(p, cc + gal.size() / 2.0, gal.size().x.max(40.0), PINK, 0.10 + 0.12 * pulse);
-                p.galley(cc, gal, PINK);
-            }
-            None => {
-                p.text(cc, egui::Align2::LEFT_TOP, "—", display(28.0), DIM);
-            }
-        }
-        let tones = Chord::unpack(packed_chord).map(|c| c.pitch_classes()).unwrap_or_default();
-        let names: Vec<&str> = tones.iter().map(|&pc| crate::analysis::NOTES[pc]).collect();
-        p.text(c.left_bottom(), egui::Align2::LEFT_BOTTOM, names.join(" · "), text(9.5), MUTED);
-        ui.add_space(12.0);
-
-        // Piano: the key's scale and the chord's notes.
-        for pc in 0..12 {
-            let target = if tones.contains(&pc) { 1.0 } else { 0.0 };
-            s.keys[pc] += (target - s.keys[pc]) * 0.25;
-        }
-        let (pr, _) = ui.allocate_exact_size(Vec2::new(full, 64.0), egui::Sense::hover());
-        let scale = scale_of(packed_key);
-        piano(ui.painter(), pr, &scale, (0..24).contains(&packed_key).then(|| (packed_key % 12) as usize), &s.keys);
-        ui.add_space(12.0);
-
-        // Level meter: the gradient, as wide as the level.
-        let (meter, _) = ui.allocate_exact_size(Vec2::new(full, 3.0), egui::Sense::hover());
-        let p = ui.painter();
-        p.rect_filled(meter, 1.5, EDGE);
-        let lv = ((util::gain_to_db(r.level.load(Ordering::Relaxed)) + 60.0) / 60.0).clamp(0.0, 1.0);
-        if lv > 0.0 {
-            let fill = Rect::from_min_size(meter.left_top(), Vec2::new(full * lv, meter.height()));
-            p.rect_filled(fill.expand(2.0), 3.0, alpha(PINK, 0.15));
-            gradient(p, fill, 1.0);
-        }
-        ui.add_space(14.0);
-
-        // The strip: the last bars up to the playhead, each with its chord, glowing
-        // red to pink with loudness relative to the loudest bar mapped so far.
-        let bars = r.bar_list();
-        let now_bar = pos.map(|p| (p / bpb as f64).floor() as i64);
-        let last = now_bar.or(bars.last().map(|b| b.0)).unwrap_or(0).max(STRIP_BARS - 1);
-        let loudest = bars.iter().map(|b| b.2).fold(0.0, f64::max);
-        let (lab, _) = ui.allocate_exact_size(Vec2::new(full, 12.0), egui::Sense::hover());
-        ui.painter().text(lab.left_top(), egui::Align2::LEFT_TOP, "BARS", text(9.5), MUTED);
-        ui.add_space(4.0);
-        let bw = (full - 6.0 * (STRIP_BARS - 1) as f32) / STRIP_BARS as f32;
-        let (strip, _) = ui.allocate_exact_size(Vec2::new(full, 56.0), egui::Sense::hover());
-        let p = ui.painter();
-        for (n, i) in ((last - STRIP_BARS + 1)..=last).enumerate() {
-            let rect = Rect::from_min_size(strip.left_top() + Vec2::new(n as f32 * (bw + 6.0), 0.0), Vec2::new(bw, strip.height()));
-            let b = bars.iter().find(|b| b.0 == i);
-            let e = b.map_or(0.0, |b| if loudest > 0.0 { (b.2 / loudest) as f32 } else { 0.0 });
-            let hue = mix(RED, PINK, n as f32 / (STRIP_BARS - 1) as f32);
-            let now = now_bar == Some(i);
-            if now {
-                p.rect_filled(rect.expand(3.0), 12.0, alpha(hue, 0.18 + 0.25 * pulse));
-            }
-            p.rect_filled(rect, 10.0, mix(CARD, hue, 0.10 + 0.55 * e * e + if now { 0.15 * pulse } else { 0.0 }));
-            p.rect_stroke(rect, 10.0, Stroke::new(if now { 1.5_f32 } else { 1.0 }, if now { WHITE } else { EDGE }), egui::StrokeKind::Inside);
-            p.text(rect.left_top() + Vec2::new(7.0, 6.0), egui::Align2::LEFT_TOP, format!("{}", i + 1), text(8.5), if now { WHITE } else { DIM });
-            let label = b.and_then(|b| b.1).map(|c| c.label()).unwrap_or_default();
-            p.text(rect.center() + Vec2::new(0.0, 6.0), egui::Align2::CENTER_CENTER, label, text(14.0), WHITE);
-        }
-        ui.add_space(14.0);
-
-        ui.horizontal(|ui| {
-            let save = egui::Button::new(RichText::new("Save chords as MIDI").color(WHITE).font(text(12.0))).fill(PINK);
-            if ui.add(save).clicked() {
-                let tempo = if host > 0.0 { host as f64 } else { bpm as f64 };
-                s.saved = Some(match midi::save(&bars, tempo.max(1.0), bpb, key.as_deref()) {
-                    Ok((path, from)) => (
-                        format!(
-                            "Saved — drag it in at bar {from}: {}",
-                            path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
-                        ),
-                        Some(path),
-                    ),
-                    Err(e) => (e, None),
-                });
-            }
-            if ui.button(RichText::new("Clear bars").color(WHITE).font(text(12.0))).clicked() {
-                r.clear_bars.store(true, Ordering::Relaxed);
-                s.saved = None;
-            }
-            if let Some((_, Some(path))) = &s.saved {
-                if ui.button(RichText::new("Show file").color(WHITE).font(text(12.0))).clicked() {
-                    midi::reveal(path);
+            let k = card(p, cell(0.0), "KEY");
+            match (&key, packed_key) {
+                (Some(_), pk) => {
+                    let note = crate::analysis::NOTES[(pk % 12) as usize];
+                    let w = p.text(k.left_top() + Vec2::new(0.0, 20.0), egui::Align2::LEFT_TOP, note, display(28.0), WHITE).width();
+                    p.text(k.left_top() + Vec2::new(w + 6.0, 32.0), egui::Align2::LEFT_TOP, if pk >= 12 { "minor" } else { "major" }, text(13.0), PINK);
+                    let alt = key_label(r.runner_up.load(Ordering::Relaxed)).unwrap_or_default();
+                    let conf = r.key_confidence.load(Ordering::Relaxed);
+                    // Confidence as a thin gradient bar, then the runner-up.
+                    let bar = Rect::from_min_size(k.left_bottom() - Vec2::new(0.0, 20.0), Vec2::new(k.width(), 3.0));
+                    p.rect_filled(bar, 1.5, EDGE);
+                    gradient(p, Rect::from_min_size(bar.min, Vec2::new(bar.width() * conf.clamp(0.0, 1.0), 3.0)), 1.0);
+                    p.text(k.left_bottom(), egui::Align2::LEFT_BOTTOM, format!("{:.0}% · or {alt}", conf * 100.0), text(9.5), MUTED);
+                }
+                _ => {
+                    let msg = if heard < MIN_SECONDS as f32 { format!("listening… {heard:.0}/{MIN_SECONDS:.0}s") } else { "no clear key".into() };
+                    p.text(k.left_top() + Vec2::new(0.0, 30.0), egui::Align2::LEFT_TOP, msg, text(12.0), MUTED);
                 }
             }
-        });
-        ui.add_space(2.0);
-        if let Some((msg, path)) = &s.saved {
-            ui.label(RichText::new(msg).font(text(10.5)).color(if path.is_some() { MUTED } else { RED }));
-        } else if !playing {
-            ui.label(RichText::new("Press play — the bars fill in as the song plays.").font(text(10.5)).color(MUTED));
+
+            let t = card(p, cell(1.0), "TEMPO");
+            if bpm > 0.0 {
+                let whole = format!("{}", bpm.trunc() as i32);
+                let w = p.text(t.left_top() + Vec2::new(0.0, 20.0), egui::Align2::LEFT_TOP, &whole, display(28.0), WHITE).width();
+                p.text(t.left_top() + Vec2::new(w + 2.0, 32.0), egui::Align2::LEFT_TOP, format!(".{:02}", ((bpm.fract() * 100.0).round() as i32).min(99)), text(13.0), MUTED);
+            } else {
+                p.text(t.left_top() + Vec2::new(0.0, 20.0), egui::Align2::LEFT_TOP, "—", display(28.0), DIM);
+            }
+            // Beat dots, following the host's playhead.
+            let n = bpb.min(8) as usize;
+            let beat = pos.map(|b| (b.floor() as i64).rem_euclid(bpb as i64) as usize);
+            for i in 0..n {
+                let c = Pos2::new(t.left() + 4.0 + i as f32 * 12.0, t.bottom() - 26.0);
+                let on = beat == Some(i);
+                if on {
+                    p.circle_filled(c, 3.0 + 4.0 * pulse, alpha(if i == 0 { RED } else { PINK }, 0.4 * pulse));
+                }
+                p.circle_filled(c, 3.0, if on { if i == 0 { RED } else { PINK } } else { EDGE });
+            }
+            if host > 0.0 {
+                let m = tempo_match(bpm, host);
+                let c = if m == "matches the session" { MUTED } else if m.is_empty() { DIM } else { PINK };
+                let line = if m.is_empty() { format!("session {host:.2}") } else { format!("session {host:.0} · {}", m.replace(" the session", "").replace("the session ", "")) };
+                p.text(t.left_bottom(), egui::Align2::LEFT_BOTTOM, line, text(9.5), c);
+            }
+
+            let c = card(p, cell(2.0), "CHORD");
+            let cc = c.left_top() + Vec2::new(0.0, 20.0);
+            match &chord {
+                Some(name) => {
+                    let gal = p.layout_no_wrap(name.clone(), display(28.0), PINK);
+                    glow(p, cc + gal.size() / 2.0, gal.size().x.max(40.0), PINK, 0.10 + 0.12 * pulse);
+                    p.galley(cc, gal, PINK);
+                }
+                None => {
+                    p.text(cc, egui::Align2::LEFT_TOP, "—", display(28.0), DIM);
+                }
+            }
+            let tones = Chord::unpack(packed_chord).map(|c| c.pitch_classes()).unwrap_or_default();
+            let names: Vec<&str> = tones.iter().map(|&pc| crate::analysis::NOTES[pc]).collect();
+            p.text(c.left_bottom(), egui::Align2::LEFT_BOTTOM, names.join(" · "), text(9.5), MUTED);
+            ui.add_space(12.0);
+
+            // Piano: the key's scale and the chord's notes.
+            for pc in 0..12 {
+                let target = if tones.contains(&pc) { 1.0 } else { 0.0 };
+                s.keys[pc] += (target - s.keys[pc]) * 0.25;
+            }
+            let (pr, _) = ui.allocate_exact_size(Vec2::new(full, 64.0), egui::Sense::hover());
+            let scale = scale_of(packed_key);
+            piano(ui.painter(), pr, &scale, (0..24).contains(&packed_key).then(|| (packed_key % 12) as usize), &s.keys);
+            ui.add_space(12.0);
+
+            // Level meter: the gradient, as wide as the level.
+            let (meter, _) = ui.allocate_exact_size(Vec2::new(full, 3.0), egui::Sense::hover());
+            let p = ui.painter();
+            p.rect_filled(meter, 1.5, EDGE);
+            let lv = ((util::gain_to_db(r.level.load(Ordering::Relaxed)) + 60.0) / 60.0).clamp(0.0, 1.0);
+            if lv > 0.0 {
+                let fill = Rect::from_min_size(meter.left_top(), Vec2::new(full * lv, meter.height()));
+                p.rect_filled(fill.expand(2.0), 3.0, alpha(PINK, 0.15));
+                gradient(p, fill, 1.0);
+            }
+            ui.add_space(14.0);
+
+            // The strip: the last bars up to the playhead, each with its chord, glowing
+            // red to pink with loudness relative to the loudest bar mapped so far.
+            let bars = r.bar_list();
+            let now_bar = pos.map(|p| (p / bpb as f64).floor() as i64);
+            let last = now_bar.or(bars.last().map(|b| b.0)).unwrap_or(0).max(STRIP_BARS - 1);
+            let loudest = bars.iter().map(|b| b.2).fold(0.0, f64::max);
+            let (lab, _) = ui.allocate_exact_size(Vec2::new(full, 12.0), egui::Sense::hover());
+            ui.painter().text(lab.left_top(), egui::Align2::LEFT_TOP, "BARS", text(9.5), MUTED);
+            ui.add_space(4.0);
+            let bw = (full - 6.0 * (STRIP_BARS - 1) as f32) / STRIP_BARS as f32;
+            let (strip, _) = ui.allocate_exact_size(Vec2::new(full, 56.0), egui::Sense::hover());
+            let p = ui.painter();
+            for (n, i) in ((last - STRIP_BARS + 1)..=last).enumerate() {
+                let rect = Rect::from_min_size(strip.left_top() + Vec2::new(n as f32 * (bw + 6.0), 0.0), Vec2::new(bw, strip.height()));
+                let b = bars.iter().find(|b| b.0 == i);
+                let e = b.map_or(0.0, |b| if loudest > 0.0 { (b.2 / loudest) as f32 } else { 0.0 });
+                let hue = mix(RED, PINK, n as f32 / (STRIP_BARS - 1) as f32);
+                let now = now_bar == Some(i);
+                if now {
+                    p.rect_filled(rect.expand(3.0), 12.0, alpha(hue, 0.18 + 0.25 * pulse));
+                }
+                p.rect_filled(rect, 10.0, mix(CARD, hue, 0.10 + 0.55 * e * e + if now { 0.15 * pulse } else { 0.0 }));
+                p.rect_stroke(rect, 10.0, Stroke::new(if now { 1.5_f32 } else { 1.0 }, if now { WHITE } else { EDGE }), egui::StrokeKind::Inside);
+                p.text(rect.left_top() + Vec2::new(7.0, 6.0), egui::Align2::LEFT_TOP, format!("{}", i + 1), text(8.5), if now { WHITE } else { DIM });
+                let label = b.and_then(|b| b.1).map(|c| c.label()).unwrap_or_default();
+                p.text(rect.center() + Vec2::new(0.0, 6.0), egui::Align2::CENTER_CENTER, label, text(14.0), WHITE);
+            }
+            ui.add_space(14.0);
+
+            ui.horizontal(|ui| {
+                let save = egui::Button::new(RichText::new("Save chords as MIDI").color(WHITE).font(text(12.0))).fill(PINK);
+                if ui.add(save).clicked() {
+                    let tempo = if host > 0.0 { host as f64 } else { bpm as f64 };
+                    s.saved = Some(match midi::save(&bars, tempo.max(1.0), bpb, key.as_deref()) {
+                        Ok((path, from)) => (
+                            format!(
+                                "Saved — drag it in at bar {from}: {}",
+                                path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+                            ),
+                            Some(path),
+                        ),
+                        Err(e) => (e, None),
+                    });
+                }
+                if ui.button(RichText::new("Clear bars").color(WHITE).font(text(12.0))).clicked() {
+                    r.clear_bars.store(true, Ordering::Relaxed);
+                    s.saved = None;
+                }
+                if let Some((_, Some(path))) = &s.saved {
+                    if ui.button(RichText::new("Show file").color(WHITE).font(text(12.0))).clicked() {
+                        midi::reveal(path);
+                    }
+                }
+            });
+            ui.add_space(2.0);
+            if let Some((msg, path)) = &s.saved {
+                ui.label(RichText::new(msg).font(text(10.5)).color(if path.is_some() { MUTED } else { RED }));
+            } else if !playing {
+                ui.label(RichText::new("Press play — the bars fill in as the song plays.").font(text(10.5)).color(MUTED));
+            }
+
+        } else {
+            feedback_view(ui, r, s, playing);
         }
 
         // Footer, pinned to the bottom.
