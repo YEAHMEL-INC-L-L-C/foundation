@@ -11,6 +11,7 @@ and the logo artwork is copyright YEAHMEL INC LLC, all rights reserved:
   app-icon.png
   src/visualizer/ss-mark.png
   src-tauri/icons/
+  plugin/assets/
 
 To use the code in your own product, replace these files with your own
 artwork. ZEAL artwork and music are not part of this repository.

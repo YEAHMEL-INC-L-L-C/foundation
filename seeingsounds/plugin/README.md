@@ -69,6 +69,12 @@ Tests:
 cargo test --release
 ```
 
+To see the window outside a DAW, filled with sample readings:
+
+```bash
+cargo run --example preview
+```
+
 To compare the port with the Python engine on your own files:
 
 ```bash

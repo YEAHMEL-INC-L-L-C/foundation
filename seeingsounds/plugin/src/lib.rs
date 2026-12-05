@@ -9,7 +9,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 pub mod analysis;
-mod editor;
+pub mod editor;
 pub mod live;
 pub mod midi;
 
@@ -34,7 +34,7 @@ pub struct SeeingSoundsParams {
 impl Default for SeeingSounds {
     fn default() -> Self {
         Self {
-            params: Arc::new(SeeingSoundsParams { editor_state: EguiState::from_size(420, 400) }),
+            params: Arc::new(SeeingSoundsParams { editor_state: EguiState::from_size(460, 440) }),
             readings: Arc::new(Readings::new()),
             analyzer: None,
             tx: None,

@@ -1,0 +1,43 @@
+//! Opens the plug-in's window outside a DAW, filled with sample readings, to
+//! check the design:
+//!
+//!     cargo run --example preview
+
+use eframe::egui;
+use seeing_sounds_plugin::analysis::Chord;
+use seeing_sounds_plugin::editor::{draw, setup, UiState};
+use seeing_sounds_plugin::live::Readings;
+use std::sync::atomic::Ordering;
+
+fn main() -> eframe::Result {
+    let r = Readings::new();
+    r.key.store(1 + 12, Ordering::Relaxed); // C# minor
+    r.key_confidence.store(0.83, Ordering::Relaxed);
+    r.runner_up.store(4, Ordering::Relaxed); // E major
+    r.bpm.store(160.05, Ordering::Relaxed);
+    r.host_bpm.store(160.0, Ordering::Relaxed);
+    r.host_playing.store(true, Ordering::Relaxed);
+    r.chord.store(Chord { root: 1, quality: 1 }.pack(), Ordering::Relaxed);
+    r.level.store(0.4, Ordering::Relaxed);
+    r.set_pos(Some(7.0 * 4.0 + 1.5));
+    let prog = [(1, 1), (1, 1), (9, 0), (11, 0), (1, 1), (6, 6), (9, 4), (8, 1)];
+    for (bar, (root, quality)) in prog.into_iter().enumerate() {
+        r.add_to_bar(bar as i64, Some(Chord { root, quality }), Some(0.2 + 0.1 * bar as f64));
+    }
+    let mut s = UiState::default();
+    let mut ready = false;
+    eframe::run_simple_native(
+        "Seeing Sounds preview",
+        eframe::NativeOptions {
+            viewport: egui::ViewportBuilder::default().with_inner_size([460.0, 440.0]),
+            ..Default::default()
+        },
+        move |ctx, _| {
+            if !ready {
+                setup(ctx, &mut s);
+                ready = true;
+            }
+            draw(ctx, &r, &mut s);
+        },
+    )
+}

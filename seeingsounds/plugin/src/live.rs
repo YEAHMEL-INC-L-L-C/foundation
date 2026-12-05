@@ -115,6 +115,24 @@ impl Readings {
         self.pos_valid.load(Ordering::Relaxed).then(|| f64::from_bits(self.pos_beats.load(Ordering::Relaxed)))
     }
 
+    /// Files a chord reading and/or a loudness reading under a bar.
+    pub fn add_to_bar(&self, bar: i64, chord: Option<Chord>, rms: Option<f64>) {
+        if let Ok(mut bars) = self.bars.lock() {
+            let b = bars.entry(bar).or_default();
+            if let Some(c) = chord {
+                b.votes[c.pack() as usize] += 1.0;
+            }
+            if let Some(e) = rms {
+                b.energy += e;
+                b.energy_n += 1;
+            }
+            while bars.len() > MAX_BARS {
+                let first = *bars.keys().next().unwrap();
+                bars.remove(&first);
+            }
+        }
+    }
+
     /// The bar map as (bar index, chord, energy), oldest first.
     pub fn bar_list(&self) -> Vec<(i64, Option<Chord>, f64)> {
         match self.bars.lock() {
@@ -165,15 +183,6 @@ fn bar_at(out: &Readings, ago: f64) -> Option<i64> {
     (beat >= 0.0).then(|| (beat / bpb).floor() as i64)
 }
 
-fn with_bar(out: &Readings, bar: i64, f: impl FnOnce(&mut Bar)) {
-    if let Ok(mut bars) = out.bars.lock() {
-        f(bars.entry(bar).or_default());
-        while bars.len() > MAX_BARS {
-            let first = *bars.keys().next().unwrap();
-            bars.remove(&first);
-        }
-    }
-}
 
 fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>) {
     let cap = (sr * WINDOW_SECONDS) as usize;
@@ -224,10 +233,7 @@ fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>
             tail(&ring, write, fresh, &mut window);
             let rms = (window.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / fresh.max(1) as f64).sqrt();
             if let Some(bar) = bar_at(&out, fresh as f64 / sr / 2.0) {
-                with_bar(&out, bar, |b| {
-                    b.energy += rms;
-                    b.energy_n += 1;
-                });
+                out.add_to_bar(bar, None, Some(rms));
             }
             since_chord = 0;
             tail(&ring, write, chord_len, &mut window);
@@ -235,7 +241,7 @@ fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>
             out.chord.store(chord.map_or(-1, |c| c.pack()), Ordering::Relaxed);
             // The reading describes the middle of its window.
             if let (Some(c), Some(bar)) = (chord, bar_at(&out, CHORD_SECONDS / 2.0)) {
-                with_bar(&out, bar, |b| b.votes[c.pack() as usize] += 1.0);
+                out.add_to_bar(bar, Some(c), None);
             }
         }
 
