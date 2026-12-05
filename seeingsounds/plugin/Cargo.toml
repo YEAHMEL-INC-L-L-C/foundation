@@ -1,0 +1,39 @@
+[package]
+name = "seeing_sounds_plugin"
+version = "0.1.0"
+description = "Seeing Sounds as an audio plug-in: live tempo and key in the DAW"
+authors = ["YEAHMEL INC LLC"]
+license = "Apache-2.0"
+publish = false
+edition = "2021"
+rust-version = "1.80"
+
+[workspace]
+members = ["xtask"]
+
+[lib]
+# cdylib is the plug-in; lib lets tests and examples use the analysis code.
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+# VST3 export. NIH-plug's VST3 bindings are GPLv3, so a binary built with this
+# feature must be distributed under GPLv3. CLAP export (always on) has no such
+# requirement. See README.md.
+vst3 = ["nih_plug/vst3"]
+# A standalone app for testing without a DAW (needs ALSA/JACK headers on Linux).
+standalone = ["nih_plug/standalone"]
+
+[dependencies]
+# Pinned to one commit: NIH-plug has no crates.io releases.
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683", default-features = false }
+nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683" }
+rustfft = "6.4"
+rtrb = "0.3"
+
+[dev-dependencies]
+hound = "3.5"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
