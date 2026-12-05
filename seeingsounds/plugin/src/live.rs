@@ -28,6 +28,10 @@ pub const CHORD_UPDATE_SECONDS: f64 = 0.5;
 const MAX_BARS: usize = 256;
 
 const N_CHORDS: usize = 12 * 8;
+/// Bands in the header visualizer.
+pub const BANDS: usize = 32;
+/// The visualizer updates about this often.
+const SPECTRUM_SECONDS: f64 = 0.03;
 
 /// One bar of the map: votes for each chord heard in it, and its loudness.
 #[derive(Clone)]
@@ -89,6 +93,8 @@ pub struct Readings {
     pub clear_bars: AtomicBool,
     /// Samples the analysis thread couldn't keep up with (should stay 0).
     pub dropped: AtomicU32,
+    /// The visualizer: loudness per band, 0..1.
+    pub spectrum: [AtomicF32; BANDS],
     /// Bar index (0 = the host's bar 1) -> what was heard in it.
     pub bars: Mutex<BTreeMap<i64, Bar>>,
 }
@@ -113,6 +119,24 @@ impl Readings {
     /// The playhead in quarter notes, if the host reports it.
     pub fn pos(&self) -> Option<f64> {
         self.pos_valid.load(Ordering::Relaxed).then(|| f64::from_bits(self.pos_beats.load(Ordering::Relaxed)))
+    }
+
+    /// Files a chord reading and/or a loudness reading under a bar.
+    pub fn add_to_bar(&self, bar: i64, chord: Option<Chord>, rms: Option<f64>) {
+        if let Ok(mut bars) = self.bars.lock() {
+            let b = bars.entry(bar).or_default();
+            if let Some(c) = chord {
+                b.votes[c.pack() as usize] += 1.0;
+            }
+            if let Some(e) = rms {
+                b.energy += e;
+                b.energy_n += 1;
+            }
+            while bars.len() > MAX_BARS {
+                let first = *bars.keys().next().unwrap();
+                bars.remove(&first);
+            }
+        }
     }
 
     /// The bar map as (bar index, chord, energy), oldest first.
@@ -165,21 +189,12 @@ fn bar_at(out: &Readings, ago: f64) -> Option<i64> {
     (beat >= 0.0).then(|| (beat / bpb).floor() as i64)
 }
 
-fn with_bar(out: &Readings, bar: i64, f: impl FnOnce(&mut Bar)) {
-    if let Ok(mut bars) = out.bars.lock() {
-        f(bars.entry(bar).or_default());
-        while bars.len() > MAX_BARS {
-            let first = *bars.keys().next().unwrap();
-            bars.remove(&first);
-        }
-    }
-}
 
 fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>) {
     let cap = (sr * WINDOW_SECONDS) as usize;
     // A circular window of the most recent `cap` samples.
     let mut ring = vec![0.0f32; cap];
-    let (mut write, mut filled, mut since, mut since_chord) = (0usize, 0usize, 0usize, 0usize);
+    let (mut write, mut filled, mut since, mut since_chord, mut since_spec) = (0usize, 0usize, 0usize, 0usize, 0usize);
     let mut analyzer = Analyzer::new();
     let mut window = Vec::with_capacity(cap);
     // The last `len` samples, oldest first.
@@ -213,8 +228,17 @@ fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>
         filled = (filled + n).min(cap);
         since += n;
         since_chord += n;
+        since_spec += n;
         out.heard_seconds.store((filled as f64 / sr) as f32, Ordering::Relaxed);
         let mut worked = false;
+
+        if since_spec as f64 >= sr * SPECTRUM_SECONDS {
+            since_spec = 0;
+            tail(&ring, write, filled.min(4096), &mut window);
+            for (a, v) in out.spectrum.iter().zip(analyzer.bands(&window, sr, BANDS)) {
+                a.store(v, Ordering::Relaxed);
+            }
+        }
 
         let chord_len = (sr * CHORD_SECONDS) as usize;
         if filled >= chord_len && since_chord as f64 >= sr * CHORD_UPDATE_SECONDS {
@@ -224,10 +248,7 @@ fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>
             tail(&ring, write, fresh, &mut window);
             let rms = (window.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / fresh.max(1) as f64).sqrt();
             if let Some(bar) = bar_at(&out, fresh as f64 / sr / 2.0) {
-                with_bar(&out, bar, |b| {
-                    b.energy += rms;
-                    b.energy_n += 1;
-                });
+                out.add_to_bar(bar, None, Some(rms));
             }
             since_chord = 0;
             tail(&ring, write, chord_len, &mut window);
@@ -235,7 +256,7 @@ fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>
             out.chord.store(chord.map_or(-1, |c| c.pack()), Ordering::Relaxed);
             // The reading describes the middle of its window.
             if let (Some(c), Some(bar)) = (chord, bar_at(&out, CHORD_SECONDS / 2.0)) {
-                with_bar(&out, bar, |b| b.votes[c.pack() as usize] += 1.0);
+                out.add_to_bar(bar, Some(c), None);
             }
         }
 
@@ -257,7 +278,8 @@ fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>
             }
         }
         if !worked {
-            std::thread::sleep(Duration::from_millis(50));
+            // Short naps keep the visualizer smooth; a reading's work is bigger.
+            std::thread::sleep(Duration::from_millis(12));
         }
     }
 }

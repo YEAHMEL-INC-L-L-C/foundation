@@ -1,1 +1,3 @@
 target/
+# The plug-in embeds its logo from here (the parent ignores assets/ folders).
+!assets/
