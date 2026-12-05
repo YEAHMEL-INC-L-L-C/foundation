@@ -10,6 +10,7 @@ use seeing_sounds_plugin::live::Readings;
 use std::sync::atomic::Ordering;
 
 fn main() -> eframe::Result {
+    let zoom: f32 = std::env::var("SS_PREVIEW_SCALE").ok().and_then(|z| z.parse().ok()).unwrap_or(1.0);
     let r = Readings::new();
     r.key.store(1 + 12, Ordering::Relaxed); // C# minor
     r.key_confidence.store(0.83, Ordering::Relaxed);
@@ -29,17 +30,21 @@ fn main() -> eframe::Result {
     eframe::run_simple_native(
         "Seeing Sounds preview",
         eframe::NativeOptions {
-            viewport: egui::ViewportBuilder::default().with_inner_size([460.0, 440.0]),
+            viewport: egui::ViewportBuilder::default().with_inner_size([480.0 * zoom, 520.0 * zoom]),
             ..Default::default()
         },
         move |ctx, _| {
             if !ready {
+                // SS_PREVIEW_SCALE=2 for a sharp screenshot.
+                ctx.set_zoom_factor(zoom);
                 setup(ctx, &mut s);
                 ready = true;
             }
             // A moving, music-like spectrum: a strong low end, a bump in the mids,
             // and highs that flicker.
             let t = ctx.input(|i| i.time) as f32;
+            // The playhead loops through bar 8 at 160 BPM.
+            r.set_pos(Some(28.0 + (t as f64 * 160.0 / 60.0) % 4.0));
             for (b, a) in r.spectrum.iter().enumerate() {
                 let x = b as f32 / 31.0;
                 let shape = 0.85 * (-x * 2.2).exp() + 0.35 * (-((x - 0.55) / 0.18).powi(2)).exp() + 0.2;

@@ -34,7 +34,7 @@ pub struct SeeingSoundsParams {
 impl Default for SeeingSounds {
     fn default() -> Self {
         Self {
-            params: Arc::new(SeeingSoundsParams { editor_state: EguiState::from_size(460, 440) }),
+            params: Arc::new(SeeingSoundsParams { editor_state: EguiState::from_size(480, 520) }),
             readings: Arc::new(Readings::new()),
             analyzer: None,
             tx: None,
