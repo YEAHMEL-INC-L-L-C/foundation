@@ -15,6 +15,9 @@ and the logo artwork is copyright YEAHMEL INC LLC, all rights reserved:
 To use the code in your own product, replace these files with your own
 artwork. ZEAL artwork and music are not part of this repository.
 
-Third-party libraries remain under their own licenses. Bundled fonts:
+Third-party libraries remain under their own licenses. The audio plug-in
+(plugin/) uses NIH-plug (ISC License). Its optional VST3 build links
+GPLv3-licensed VST3 bindings, so a VST3 binary is distributed under the GNU
+GPL v3; the default CLAP build is not affected. Bundled fonts:
 Rubik Wet Paint, Archivo, Bungee and DM Serif Display (SIL Open Font
 License 1.1); Permanent Marker (Apache License 2.0).

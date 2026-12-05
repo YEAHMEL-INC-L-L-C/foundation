@@ -72,6 +72,10 @@ The web version runs as one container on Google Cloud Run: a FastAPI server that
 
 The same app ships as a desktop app (macOS, Windows, Linux) and an iOS app through [Tauri](https://v2.tauri.app). See [docs/desktop-and-ios.md](docs/desktop-and-ios.md) for the tools to install and the build steps.
 
+### Audio plug-in (early)
+
+[`plugin/`](plugin/) is the start of Seeing Sounds inside a DAW: a CLAP plug-in, written in Rust with [NIH-plug](https://github.com/robbert-vdh/nih-plug), that passes audio through untouched and shows the track's key and tempo live, next to the session tempo. Its tempo and key code is a port of the math engine and reads the same values. See [plugin/README.md](plugin/README.md).
+
 ### ZEAL cover visualizer
 
 [`visualizer/`](visualizer/) animates the layered cover art for ZEAL, YeahMel's 14-track mixtape, in time with a track. The crown hops on the kick, the mouth opens with the vocal, the flames flicker with the highs, and the collage borders sway with the overall energy. It exports MP4 in 16:9, 9:16, and square.
@@ -100,6 +104,7 @@ On Windows, activate the environment with `.venv\Scripts\activate`.
 - [x] Offline cover visualizer for ZEAL (16:9, 9:16, square)
 - [x] Deeper analysis: key, beat grid, phrasing, tension and release
 - [x] Local web app: upload a track and see the analysis
+- [ ] Audio plug-in: live key and tempo (started, CLAP)
 - [ ] Editable rules that map sound to color, motion, and type
 - [ ] First public demo
 

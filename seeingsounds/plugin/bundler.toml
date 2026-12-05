@@ -1,0 +1,3 @@
+# Names for `cargo xtask bundle`.
+[seeing_sounds_plugin]
+name = "Seeing Sounds"
