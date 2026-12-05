@@ -2,12 +2,16 @@
 //! engine (`python math_engine.py <file>`):
 //!
 //!     cargo run --release --example analyze -- song.wav [more.wav ...]
+//!
+//! With --chords first, it also lists the chord every 2 seconds.
 
 use seeing_sounds_plugin::analysis::Analyzer;
 
 fn main() {
     let mut a = Analyzer::new();
-    for path in std::env::args().skip(1) {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let chords = args.first().is_some_and(|a| a == "--chords");
+    for path in args.into_iter().skip(chords as usize) {
         let mut r = match hound::WavReader::open(&path) {
             Ok(r) => r,
             Err(e) => {
@@ -29,5 +33,15 @@ fn main() {
         let bpm = a.tempo(&mono, sr);
         let key = a.key(&mono, sr).map(|k| k.label()).unwrap_or_else(|| "none".into());
         println!("{path}\t{bpm:.2} BPM\t{key}");
+        if chords {
+            let step = (2.0 * sr) as usize;
+            let list: Vec<String> = mono
+                .chunks(step)
+                .enumerate()
+                .filter(|(_, c)| c.len() == step)
+                .map(|(i, c)| format!("{}:{:02} {}", i * 2 / 60, i * 2 % 60, a.chord(c, sr).map(|c| c.label()).unwrap_or("-".into())))
+                .collect();
+            println!("  {}", list.join("  "));
+        }
     }
 }

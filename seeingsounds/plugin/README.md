@@ -1,13 +1,47 @@
 # Seeing Sounds plug-in
 
-Seeing Sounds inside a DAW. This first stage is a CLAP effect that:
+Seeing Sounds inside a DAW. A CLAP effect that:
 
 - passes audio through untouched;
 - reads the track's **key** and **tempo** live, from the last 12 seconds it heard,
   updated about once a second;
 - shows the session tempo from the host next to the detected tempo, and says
   when the track is in half or double time against it;
-- starts a fresh reading each time playback starts.
+- shows the **chord now** (from the last 2 seconds, twice a second);
+- while the song plays, files each chord and the loudness under the bar it was
+  heard in, and shows the last 8 bars as a strip (brighter = louder);
+- **Save chords as MIDI** writes the mapped bars, one chord per bar at the
+  session tempo, to `Music/Seeing Sounds` in your home folder, named with the
+  bar it starts at, ready to drag into the DAW.
+
+Key and tempo reset each time playback starts; the bar map builds up over
+plays until you press **Clear bars**. Chord reading on full mixes is a guide,
+not a transcription: vocals, melodies and 808 overtones can add notes.
+
+## Get it without building
+
+Every change to `plugin/` builds macOS and Windows versions on GitHub Actions
+(workflow "Seeing Sounds plug-in"). Open the latest run and download
+**Seeing Sounds macOS** or **Seeing Sounds Windows** under Artifacts (you need
+to be signed in to GitHub).
+
+- **Windows:** unzip and put `Seeing Sounds.clap` in
+  `C:\Program Files\Common Files\CLAP`.
+- **macOS:** unzip, put `Seeing Sounds.clap` in `~/Library/Audio/Plug-Ins/CLAP`,
+  then clear the download quarantine (the build is not notarized yet):
+
+  ```bash
+  xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/CLAP/Seeing\ Sounds.clap
+  ```
+
+### FL Studio
+
+FL Studio 2024 and newer load CLAP plug-ins. Open **Options > Manage plugins**,
+make sure the CLAP folder above is in the search paths, and click **Find
+installed plugins**. Seeing Sounds is then under **Effects**: put it on a mixer
+insert (the master to read the whole beat, or one track), open it, and press
+play. FL's playlist bars match the bar numbers in the strip, so a saved MIDI file
+"from bar 9" goes at bar 9.
 
 The tempo and key code (`src/analysis.rs`) is a port of `estimate_tempo`,
 `key_chroma` and `estimate_key` in `../math_engine.py`, with the same constants
