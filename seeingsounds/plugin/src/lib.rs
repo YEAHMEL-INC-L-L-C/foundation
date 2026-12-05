@@ -11,7 +11,9 @@ use std::sync::Arc;
 pub mod analysis;
 pub mod editor;
 pub mod live;
+pub mod feedback;
 pub mod midi;
+pub mod recorder;
 
 use live::{LiveAnalyzer, Readings};
 

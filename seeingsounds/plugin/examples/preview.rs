@@ -5,7 +5,8 @@
 
 use eframe::egui;
 use seeing_sounds_plugin::analysis::Chord;
-use seeing_sounds_plugin::editor::{draw, setup, UiState};
+use seeing_sounds_plugin::editor::{draw, setup, Tab, UiState};
+use seeing_sounds_plugin::recorder::Take;
 use seeing_sounds_plugin::live::Readings;
 use std::sync::atomic::Ordering;
 
@@ -26,6 +27,14 @@ fn main() -> eframe::Result {
         r.add_to_bar(bar as i64, Some(Chord { root, quality }), Some(0.2 + 0.1 * bar as f64));
     }
     let mut s = UiState::default();
+    // SS_PREVIEW_TAB=feedback opens the feedback tab with a take ready;
+    // =result also fills in sample feedback.
+    let tab = std::env::var("SS_PREVIEW_TAB").unwrap_or_default();
+    if tab == "feedback" || tab == "result" {
+        *r.take.lock().unwrap() = Some(Take { samples: vec![0; 22050 * 192], sample_rate: 22050 });
+        let fb = (tab == "result").then(|| serde_json::from_str(SAMPLE_FEEDBACK).unwrap());
+        s.show(Tab::Feedback, fb);
+    }
     let mut ready = false;
     eframe::run_simple_native(
         "Seeing Sounds preview",
@@ -55,3 +64,15 @@ fn main() -> eframe::Result {
         },
     )
 }
+
+const SAMPLE_FEEDBACK: &str = r#"{
+ "summary": "A moody, confident record with a hook that sticks; the low end and the second verse's delivery are what stand between it and a playlist-ready master.",
+ "feeling": {"mood": "Dark, determined", "atmosphere": "Late-night drive, city lights", "energy_arc": "Simmers through the intro, lifts at 0:32 when the 808 enters, peaks in the last hook at 2:40."},
+ "lyrics": {"themes": ["ambition", "loyalty", "cost of success"], "story": "Looking back at what it took to get here, and who stayed.",
+   "breakdown": [{"start": "0:00", "end": "0:32", "section": "Intro", "notes": "Sets the scene in four lines."}, {"start": "0:32", "end": "1:10", "section": "Hook", "notes": "Strong and repeatable."}],
+   "standout_lines": [{"time": "0:48", "line": "[example line]", "why": "Vivid and specific."}]},
+ "delivery": {"enunciation": "Clear in the verses; a few words blur in the ad-libs.", "flow": "Pocketed on the hi-hats, switches to triplets at 1:22.", "clarity_notes": [{"time": "1:41", "note": "The end of the line is swallowed by the 808."}]},
+ "mainstream": {"appeal": "High for melodic trap playlists.", "hook_strength": "The hook lands by the second listen.", "comparable_lanes": ["melodic trap", "dark R&B-leaning rap"], "playlist_fit": ["late-night rap", "workout"]},
+ "mix": [{"area": "808 / low end", "time": "throughout", "note": "The 808 masks the kick around 50-60 Hz.", "fix": "Sidechain the 808 to the kick, or notch 55 Hz on the 808 by 2-3 dB."}],
+ "next_steps": ["Carve space for the kick under the 808.", "Re-record the 1:41 line.", "Add one ear-candy moment before the last hook."],
+ "measurement_notes": ""}"#;
