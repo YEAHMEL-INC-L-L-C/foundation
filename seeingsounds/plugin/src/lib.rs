@@ -1,5 +1,6 @@
-//! Seeing Sounds as an audio plug-in. Stage 1: passes audio through untouched and
-//! shows the track's live tempo and key next to the host's tempo.
+//! Seeing Sounds as an audio plug-in: passes audio through untouched and shows
+//! the track's live key, tempo and chords, with a bar-by-bar chord map that can
+//! be saved as MIDI.
 
 use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
@@ -10,6 +11,7 @@ use std::sync::Arc;
 pub mod analysis;
 mod editor;
 pub mod live;
+pub mod midi;
 
 use live::{LiveAnalyzer, Readings};
 
@@ -32,7 +34,7 @@ pub struct SeeingSoundsParams {
 impl Default for SeeingSounds {
     fn default() -> Self {
         Self {
-            params: Arc::new(SeeingSoundsParams { editor_state: EguiState::from_size(360, 260) }),
+            params: Arc::new(SeeingSoundsParams { editor_state: EguiState::from_size(420, 400) }),
             readings: Arc::new(Readings::new()),
             analyzer: None,
             tx: None,
@@ -109,6 +111,10 @@ impl Plugin for SeeingSounds {
         self.was_playing = playing;
         self.readings.host_playing.store(playing, Ordering::Relaxed);
         self.readings.host_bpm.store(transport.tempo.unwrap_or(0.0) as f32, Ordering::Relaxed);
+        self.readings.set_pos(transport.pos_beats());
+        if let Some(n) = transport.time_sig_numerator.filter(|n| *n > 0) {
+            self.readings.beats_per_bar.store(n as u32, Ordering::Relaxed);
+        }
 
         // Audio passes through unchanged; only a mono copy goes to the analyzer.
         let mut level = self.readings.level.load(Ordering::Relaxed);

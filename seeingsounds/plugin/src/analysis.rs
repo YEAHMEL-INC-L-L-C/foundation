@@ -27,6 +27,10 @@ const KEY_HOLD_TOL: f64 = 0.01;
 const BASS_HARMS: &[f64] = &[3.0, 5.0, 6.0];
 const UP_OVER_BASS: &[f64] = &[3.0, 5.0, 6.0, 7.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0];
 const UP_SELF: &[f64] = &[3.0, 5.0, 6.0, 7.0];
+// For chords, the 7th harmonic (about a minor 7th above the root, within 2%) is not
+// treated as an overtone, or every m7 and 7 chord over an 808 would lose its 7th.
+const CHORD_OVER_BASS: &[f64] = &[3.0, 5.0, 6.0, 9.0, 10.0, 12.0, 15.0];
+const CHORD_SELF: &[f64] = &[3.0, 5.0, 6.0];
 /// The engine's analysis frame hop, in ms (`analyze_samples(hop_ms=50)`).
 const HOP_MS: f64 = 50.0;
 
@@ -158,6 +162,37 @@ impl Analyzer {
             }
         }
         ch
+    }
+
+    /// Upper and bass pitch-class strengths over a short clip (about 2 s), for
+    /// chords: one bass window across the clip's middle, and upper windows a
+    /// quarter-window apart, with the key code's overtone and sustain filters.
+    pub fn chord_chroma(&mut self, x: &[f32], sr: f64) -> ([f64; 12], [f64; 12]) {
+        let lu = 1usize << (sr * 0.3).log2().ceil() as u32;
+        let lb = 4 * lu;
+        let bpk = {
+            let m = self.spectrum(x, (x.len() / 2) as isize, lb);
+            fundamentals(peaks(&m, sr / lb as f64, KEY_BASS_LO, KEY_UP_LO), &[], &[], BASS_HARMS)
+        };
+        let base: Vec<Peak> = bpk.iter().map(|&(f, g)| (f, g * lu as f64 / lb as f64)).collect();
+        let mut up = [0.0; 12];
+        let mut prev: Vec<Peak> = vec![];
+        let mut c = lu / 2;
+        while c + lu / 2 <= x.len() {
+            let m = self.spectrum(x, c as isize, lu);
+            let pk = fundamentals(peaks(&m, sr / lu as f64, KEY_UP_LO, KEY_UP_HI), &base, CHORD_OVER_BASS, CHORD_SELF);
+            for (a, b) in up.iter_mut().zip(pitch_classes(&sustained(&pk, &prev))) {
+                *a += b;
+            }
+            prev = pk;
+            c += lu / 4;
+        }
+        (up, pitch_classes(&bpk))
+    }
+
+    pub fn chord(&mut self, x: &[f32], sr: f64) -> Option<Chord> {
+        let (up, bass) = self.chord_chroma(x, sr);
+        estimate_chord(&up, &bass)
     }
 
     pub fn key(&mut self, x: &[f32], sr: f64) -> Option<Key> {
@@ -344,6 +379,80 @@ pub fn estimate_key(ch: &[f64; 12]) -> Option<Key> {
     Some(Key { tonic: b.0, minor: b.1, confidence: round4(b.2), runner_up: (s.0, s.1) })
 }
 
+/// Chord qualities: suffix and intervals above the root.
+pub const QUALITIES: [(&str, &[usize]); 7] = [
+    ("", &[0, 4, 7]),
+    ("m", &[0, 3, 7]),
+    ("dim", &[0, 3, 6]),
+    ("sus4", &[0, 5, 7]),
+    ("7", &[0, 4, 7, 10]),
+    ("maj7", &[0, 4, 7, 11]),
+    ("m7", &[0, 3, 7, 10]),
+];
+/// Weakest match that still counts as a chord.
+const CHORD_MIN_SCORE: f64 = 0.6;
+/// Anything but a plain major or minor triad (7ths, dim, sus4) must beat it by
+/// this factor: one stray note (a vocal, an 808 overtone) shouldn't recolor the chord.
+const COLOR_PENALTY: f64 = 0.94;
+/// Bonus when the bass plays the chord's root.
+const ROOT_IN_BASS_BONUS: f64 = 0.08;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Chord {
+    pub root: usize,
+    pub quality: usize,
+}
+
+impl Chord {
+    pub fn label(&self) -> String {
+        format!("{}{}", NOTES[self.root], QUALITIES[self.quality].0)
+    }
+    /// Packed for an atomic: root * 8 + quality.
+    pub fn pack(&self) -> i32 {
+        (self.root * 8 + self.quality) as i32
+    }
+    pub fn unpack(v: i32) -> Option<Chord> {
+        (v >= 0 && (v % 8) < QUALITIES.len() as i32 && v / 8 < 12)
+            .then(|| Chord { root: (v / 8) as usize, quality: (v % 8) as usize })
+    }
+    /// Pitch classes of the chord, root first.
+    pub fn pitch_classes(&self) -> Vec<usize> {
+        QUALITIES[self.quality].1.iter().map(|i| (self.root + i) % 12).collect()
+    }
+}
+
+/// Best chord template for upper and bass pitch-class strengths (cosine match,
+/// plus a bonus when the bass holds the root), or None if nothing fits well.
+pub fn estimate_chord(up: &[f64; 12], bass: &[f64; 12]) -> Option<Chord> {
+    let (su, sb): (f64, f64) = (up.iter().sum(), bass.iter().sum());
+    if su <= 0.0 {
+        return None;
+    }
+    let mut v = [0.0; 12];
+    for i in 0..12 {
+        v[i] = up[i] / su + if sb > 0.0 { KEY_BASS_WEIGHT * bass[i] / sb } else { 0.0 };
+    }
+    let norm = v.iter().map(|a| a * a).sum::<f64>().sqrt();
+    let bass_root = (sb > 0.0).then(|| (0..12).max_by(|&a, &b| bass[a].total_cmp(&bass[b])).unwrap());
+    let mut best: Option<(f64, Chord)> = None;
+    for root in 0..12 {
+        for (q, (_, iv)) in QUALITIES.iter().enumerate() {
+            let hit: f64 = iv.iter().map(|i| v[(root + i) % 12]).sum();
+            let mut score = hit / (norm * (iv.len() as f64).sqrt());
+            if q > 1 {
+                score *= COLOR_PENALTY;
+            }
+            if bass_root == Some(root) {
+                score += ROOT_IN_BASS_BONUS;
+            }
+            if best.map_or(true, |(b, _)| score > b) {
+                best = Some((score, Chord { root, quality: q }));
+            }
+        }
+    }
+    best.filter(|(s, _)| *s >= CHORD_MIN_SCORE).map(|(_, c)| c)
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -399,5 +508,47 @@ pub(crate) mod tests {
         for (a, b) in w.iter().zip(want) {
             assert!((a - b).abs() < 1e-12);
         }
+    }
+
+    /// Two seconds of a held chord (MIDI notes) over an 808 on `bass`.
+    fn held(notes: &[f64], bass: f64, sr: f64) -> Vec<f32> {
+        let hz = |m: f64| 440.0 * 2f64.powf((m - 69.0) / 12.0);
+        (0..(2.0 * sr) as usize)
+            .map(|i| {
+                let t = i as f64 / sr;
+                let pad: f64 = notes.iter().map(|&m| (2.0 * PI * hz(m) * t).sin()).sum();
+                let f0 = hz(bass);
+                (0.1 * pad + 0.3 * ((2.0 * PI * f0 * t).sin() + 0.2 * (2.0 * PI * 3.0 * f0 * t).sin())) as f32
+            })
+            .collect()
+    }
+
+    #[test]
+    fn reads_chords() {
+        let sr = 48000.0;
+        let mut a = Analyzer::new();
+        let cases: [(&[f64], f64, &str); 5] = [
+            (&[60.0, 64.0, 67.0], 36.0, "C"),
+            (&[57.0, 60.0, 64.0], 45.0, "Am"),
+            (&[55.0, 59.0, 62.0, 65.0], 43.0, "G7"),
+            (&[62.0, 65.0, 69.0, 72.0], 38.0, "Dm7"),
+            (&[63.0, 66.0, 70.0], 39.0, "D#m"),
+        ];
+        for (notes, bass, want) in cases {
+            let c = a.chord(&held(notes, bass, sr), sr).map(|c| c.label());
+            assert_eq!(c.as_deref(), Some(want));
+        }
+        assert!(a.chord(&vec![0.0; 96000], sr).is_none());
+    }
+
+    #[test]
+    fn chord_packing_round_trips() {
+        for root in 0..12 {
+            for quality in 0..QUALITIES.len() {
+                let c = Chord { root, quality };
+                assert_eq!(Chord::unpack(c.pack()), Some(c));
+            }
+        }
+        assert_eq!(Chord::unpack(-1), None);
     }
 }

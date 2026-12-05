@@ -1,0 +1,54 @@
+# Builds the Seeing Sounds plug-in for macOS and Windows, so it can be tried
+# without installing Rust. Download from the run's "Artifacts" section.
+name: Seeing Sounds plug-in
+
+on:
+  push:
+    paths:
+      - "seeingsounds/plugin/**"
+      - ".github/workflows/seeing-sounds-plugin.yml"
+  pull_request:
+    paths:
+      - "seeingsounds/plugin/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: seeingsounds/plugin
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libx11-xcb-dev libxcb-dri2-0-dev libgl1-mesa-dev libxcursor-dev
+      - run: cargo test --release
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      # One bundle for Apple silicon and Intel Macs.
+      - run: cargo xtask bundle-universal seeing_sounds_plugin --release
+      # Ad-hoc signature (not notarized): enough for Apple silicon to load it
+      # once the download quarantine is removed (see plugin/README.md).
+      - run: codesign --force --deep --sign - "target/bundled/Seeing Sounds.clap"
+      - run: cd target/bundled && ditto -c -k --keepParent "Seeing Sounds.clap" "Seeing Sounds macOS.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Seeing Sounds macOS
+          path: seeingsounds/plugin/target/bundled/Seeing Sounds macOS.zip
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo xtask bundle seeing_sounds_plugin --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Seeing Sounds Windows
+          path: seeingsounds/plugin/target/bundled/Seeing Sounds.clap
