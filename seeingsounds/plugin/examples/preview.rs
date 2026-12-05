@@ -37,6 +37,15 @@ fn main() -> eframe::Result {
                 setup(ctx, &mut s);
                 ready = true;
             }
+            // A moving, music-like spectrum: a strong low end, a bump in the mids,
+            // and highs that flicker.
+            let t = ctx.input(|i| i.time) as f32;
+            for (b, a) in r.spectrum.iter().enumerate() {
+                let x = b as f32 / 31.0;
+                let shape = 0.85 * (-x * 2.2).exp() + 0.35 * (-((x - 0.55) / 0.18).powi(2)).exp() + 0.2;
+                let wob = 0.18 * ((t * 3.1 + b as f32 * 0.7).sin() + (t * 7.3 + b as f32 * 1.9).sin() * 0.5);
+                a.store((shape + wob).clamp(0.0, 1.0), Ordering::Relaxed);
+            }
             draw(ctx, &r, &mut s);
         },
     )

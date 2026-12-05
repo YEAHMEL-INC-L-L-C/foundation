@@ -2,7 +2,7 @@
 //! of the last bars with their chords and loudness, and saving the chords as MIDI.
 //! Black, with the Seeing Sounds mark's red and pink as accents.
 
-use crate::live::{chord_label, key_label, Readings, MIN_SECONDS};
+use crate::live::{chord_label, key_label, Readings, BANDS, MIN_SECONDS};
 use crate::midi;
 use nih_plug::prelude::{util, Editor};
 use nih_plug_egui::egui::{self, Color32, FontId, Pos2, Rect, RichText, Stroke, TextureHandle, Vec2};
@@ -48,6 +48,8 @@ pub fn tempo_match(detected: f32, host: f32) -> &'static str {
 #[derive(Default)]
 pub struct UiState {
     logo: Option<TextureHandle>,
+    /// The visualizer's bars, eased toward the latest spectrum.
+    vis: [f32; BANDS],
     saved: Option<(String, Option<PathBuf>)>,
 }
 
@@ -80,6 +82,27 @@ fn gradient(p: &egui::Painter, r: Rect, alpha: f32) {
     p.add(egui::Shape::mesh(m));
 }
 
+/// Mirrored bars, red at the lows to pink at the highs, each with a soft glow
+/// when it's loud. Silent bands show as small dots, so the shape stays visible.
+fn visualizer(p: &egui::Painter, r: Rect, v: &[f32]) {
+    let n = v.len() as f32;
+    let gap = 3.0;
+    let w = ((r.width() - gap * (n - 1.0)) / n).max(1.0);
+    let cy = r.center().y;
+    for (i, &x) in v.iter().enumerate() {
+        let t = i as f32 / (n - 1.0);
+        let c = mix(RED, PINK, t);
+        let h = (w.min(4.0) + (r.height() - w.min(4.0)) * x.clamp(0.0, 1.0)) / 2.0;
+        let left = r.left() + i as f32 * (w + gap);
+        let bar = Rect::from_min_max(Pos2::new(left, cy - h), Pos2::new(left + w, cy + h));
+        if x > 0.45 {
+            let a = ((x - 0.45) / 0.55 * 70.0) as u8;
+            p.rect_filled(bar.expand(2.5), w, Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), a));
+        }
+        p.rect_filled(bar, w / 2.0, mix(mix(CARD, c, 0.35), c, x * 1.4));
+    }
+}
+
 /// A rounded card with a small caps label; returns the area inside it.
 fn card(ui: &mut egui::Ui, rect: Rect, label: &str) -> Rect {
     let p = ui.painter();
@@ -110,24 +133,27 @@ pub fn setup(ctx: &egui::Context, s: &mut UiState) {
 }
 
 pub fn draw(ctx: &egui::Context, r: &Readings, s: &mut UiState) {
-    // Readings change a few times a second; the meter needs a bit more.
-    ctx.request_repaint_after(Duration::from_millis(50));
+    // About 30 frames a second, for the visualizer.
+    ctx.request_repaint_after(Duration::from_millis(30));
     let playing = r.host_playing.load(Ordering::Relaxed);
     egui::CentralPanel::default().frame(egui::Frame::new().fill(BLACK).inner_margin(16.0)).show(ctx, |ui| {
         let full = ui.available_width();
 
-        // Header: the mark, the name in its two colors, and a live dot.
-        let (head, _) = ui.allocate_exact_size(Vec2::new(full, 40.0), egui::Sense::hover());
-        let p = ui.painter();
+        // Header: the SS mark, a live visualizer, and a live dot.
+        let (head, _) = ui.allocate_exact_size(Vec2::new(full, 48.0), egui::Sense::hover());
         if let Some(t) = &s.logo {
-            let logo = Rect::from_min_size(head.left_top(), Vec2::splat(40.0));
-            p.image(t.id(), logo, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+            let logo = Rect::from_min_size(head.left_top(), Vec2::splat(48.0));
+            ui.painter().image(t.id(), logo, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
         }
-        let x = head.left() + 50.0;
-        let font = FontId::proportional(20.0);
-        let w = p.text(Pos2::new(x, head.center().y), egui::Align2::LEFT_CENTER, "SEEING", font.clone(), RED).width();
-        p.text(Pos2::new(x + w + 6.0, head.center().y), egui::Align2::LEFT_CENTER, "SOUNDS", font, PINK);
-        let dot = Pos2::new(head.right() - 44.0, head.center().y);
+        for (v, a) in s.vis.iter_mut().zip(&r.spectrum) {
+            let target = a.load(Ordering::Relaxed);
+            // Quick to rise, slow to fall, like a meter.
+            *v += (target - *v) * if target > *v { 0.55 } else { 0.12 };
+        }
+        let vis = Rect::from_min_max(Pos2::new(head.left() + 62.0, head.top() + 2.0), Pos2::new(head.right() - 70.0, head.bottom() - 2.0));
+        visualizer(ui.painter(), vis, &s.vis);
+        let p = ui.painter();
+        let dot = Pos2::new(head.right() - 52.0, head.center().y);
         p.circle_filled(dot, 4.0, if playing { PINK } else { EDGE });
         p.text(dot + Vec2::new(9.0, 0.0), egui::Align2::LEFT_CENTER, if playing { "LIVE" } else { "PAUSED" },
             FontId::proportional(10.0), if playing { WHITE } else { MUTED });

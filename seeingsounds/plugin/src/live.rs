@@ -28,6 +28,10 @@ pub const CHORD_UPDATE_SECONDS: f64 = 0.5;
 const MAX_BARS: usize = 256;
 
 const N_CHORDS: usize = 12 * 8;
+/// Bands in the header visualizer.
+pub const BANDS: usize = 32;
+/// The visualizer updates about this often.
+const SPECTRUM_SECONDS: f64 = 0.03;
 
 /// One bar of the map: votes for each chord heard in it, and its loudness.
 #[derive(Clone)]
@@ -89,6 +93,8 @@ pub struct Readings {
     pub clear_bars: AtomicBool,
     /// Samples the analysis thread couldn't keep up with (should stay 0).
     pub dropped: AtomicU32,
+    /// The visualizer: loudness per band, 0..1.
+    pub spectrum: [AtomicF32; BANDS],
     /// Bar index (0 = the host's bar 1) -> what was heard in it.
     pub bars: Mutex<BTreeMap<i64, Bar>>,
 }
@@ -188,7 +194,7 @@ fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>
     let cap = (sr * WINDOW_SECONDS) as usize;
     // A circular window of the most recent `cap` samples.
     let mut ring = vec![0.0f32; cap];
-    let (mut write, mut filled, mut since, mut since_chord) = (0usize, 0usize, 0usize, 0usize);
+    let (mut write, mut filled, mut since, mut since_chord, mut since_spec) = (0usize, 0usize, 0usize, 0usize, 0usize);
     let mut analyzer = Analyzer::new();
     let mut window = Vec::with_capacity(cap);
     // The last `len` samples, oldest first.
@@ -222,8 +228,17 @@ fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>
         filled = (filled + n).min(cap);
         since += n;
         since_chord += n;
+        since_spec += n;
         out.heard_seconds.store((filled as f64 / sr) as f32, Ordering::Relaxed);
         let mut worked = false;
+
+        if since_spec as f64 >= sr * SPECTRUM_SECONDS {
+            since_spec = 0;
+            tail(&ring, write, filled.min(4096), &mut window);
+            for (a, v) in out.spectrum.iter().zip(analyzer.bands(&window, sr, BANDS)) {
+                a.store(v, Ordering::Relaxed);
+            }
+        }
 
         let chord_len = (sr * CHORD_SECONDS) as usize;
         if filled >= chord_len && since_chord as f64 >= sr * CHORD_UPDATE_SECONDS {
@@ -263,7 +278,8 @@ fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>
             }
         }
         if !worked {
-            std::thread::sleep(Duration::from_millis(50));
+            // Short naps keep the visualizer smooth; a reading's work is bigger.
+            std::thread::sleep(Duration::from_millis(12));
         }
     }
 }

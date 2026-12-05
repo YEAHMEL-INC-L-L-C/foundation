@@ -190,6 +190,32 @@ impl Analyzer {
         (up, pitch_classes(&bpk))
     }
 
+    /// Loudness in `n` log-spaced bands from 40 Hz to 16 kHz over the last 4096
+    /// samples of `x`, each 0..1 (a 54 dB range, tilted +4.5 dB per octave above
+    /// 1 kHz and down below it, so a mix looks level). For the visualizer.
+    pub fn bands(&mut self, x: &[f32], sr: f64, n: usize) -> Vec<f32> {
+        const N: usize = 4096;
+        let mut seg = vec![0.0f64; N];
+        let take = x.len().min(N);
+        for (d, v) in seg[N - take..].iter_mut().zip(&x[x.len() - take..]) {
+            *d = *v as f64;
+        }
+        let m = self.magnitude(&seg);
+        let df = sr / N as f64;
+        let (lo, hi) = (40.0f64, 16000.0f64.min(sr / 2.0 - df));
+        (0..n)
+            .map(|b| {
+                let f0 = lo * (hi / lo).powf(b as f64 / n as f64);
+                let f1 = lo * (hi / lo).powf((b + 1) as f64 / n as f64);
+                let (k0, k1) = ((f0 / df).floor() as usize, ((f1 / df).ceil() as usize).max((f0 / df).floor() as usize + 1));
+                let peak = m[k0.min(m.len() - 1)..k1.min(m.len())].iter().cloned().fold(0.0, f64::max);
+                // A full-scale sine under a Hann window peaks at N/4.
+                let db = 20.0 * (peak / (N as f64 / 4.0) + 1e-12).log10() + 4.5 * ((f0 * f1).sqrt() / 1000.0).log2();
+                ((db + 62.0) / 54.0).clamp(0.0, 1.0) as f32
+            })
+            .collect()
+    }
+
     pub fn chord(&mut self, x: &[f32], sr: f64) -> Option<Chord> {
         let (up, bass) = self.chord_chroma(x, sr);
         estimate_chord(&up, &bass)
@@ -550,5 +576,17 @@ pub(crate) mod tests {
             }
         }
         assert_eq!(Chord::unpack(-1), None);
+    }
+
+    #[test]
+    fn bands_light_up_where_the_sound_is() {
+        let sr = 48000.0;
+        let x: Vec<f32> = (0..8192).map(|i| (0.5 * (2.0 * PI * 1000.0 * i as f64 / sr).sin()) as f32).collect();
+        let b = Analyzer::new().bands(&x, sr, 32);
+        let top = (0..32).max_by(|&i, &j| b[i].total_cmp(&b[j])).unwrap();
+        // 1 kHz is band 17 of 32 between 40 Hz and 16 kHz.
+        assert_eq!(top, ((1000.0f64 / 40.0).ln() / (400.0f64).ln() * 32.0) as usize);
+        assert!(b[top] > 0.8 && b[2] < 0.2);
+        assert!(Analyzer::new().bands(&[0.0; 4096], sr, 32).iter().all(|&v| v == 0.0));
     }
 }
