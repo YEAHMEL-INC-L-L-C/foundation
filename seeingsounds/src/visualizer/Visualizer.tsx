@@ -19,7 +19,7 @@ interface Props {
 }
 
 const selectClass =
-  'rounded-lg border border-[#2a261f] bg-[#16140f] px-2 py-2 text-sm text-[#f0e4cd] disabled:opacity-50';
+  'rounded-lg border border-[#2e1a5c] bg-[#140a2e] px-2 py-2 text-sm text-[#fff0fb] disabled:opacity-50';
 
 function loadMark(): HTMLImageElement {
   const img = new Image();
@@ -119,7 +119,7 @@ export default function Visualizer({ report, audioRef, file, fileName, sampleRat
       <h2 className="font-display-wide mb-2 text-xl">Visualizer</h2>
       <canvas
         ref={canvasRef}
-        className="aspect-video w-full rounded-xl border border-[#2a261f] bg-[#0e0d0b]"
+        className="aspect-video w-full rounded-xl border border-[#2e1a5c] bg-[#0a0418]"
         aria-label="Animated visualizer that follows the track"
       />
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -136,7 +136,7 @@ export default function Visualizer({ report, audioRef, file, fileName, sampleRat
           <button
             type="button"
             onClick={() => abortRef.current?.abort()}
-            className="flex items-center gap-2 rounded-lg border border-[#2a261f] px-3 py-2 text-sm hover:bg-[#1e1a12]"
+            className="flex items-center gap-2 rounded-lg border border-[#2e1a5c] px-3 py-2 text-sm hover:bg-[#1f0f45]"
           >
             <X className="h-4 w-4" /> Cancel
           </button>
@@ -145,7 +145,7 @@ export default function Visualizer({ report, audioRef, file, fileName, sampleRat
             type="button"
             disabled={!canRecord}
             onClick={() => void startExport()}
-            className="flex items-center gap-2 rounded-lg bg-[#e8a84c] px-3 py-2 text-sm font-medium text-[#0e0d0b] hover:bg-[#f0b965] disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-[#ff2d95] px-3 py-2 text-sm font-medium text-[#0a0418] hover:bg-[#ff5cae] disabled:opacity-50"
           >
             <Film className="h-4 w-4" /> Export video
           </button>
@@ -156,7 +156,7 @@ export default function Visualizer({ report, audioRef, file, fileName, sampleRat
               <button
                 type="button"
                 onClick={() => void shareOrDownload(video)}
-                className="flex items-center gap-2 rounded-lg border border-[#2a261f] px-3 py-2 text-sm hover:bg-[#1e1a12]"
+                className="flex items-center gap-2 rounded-lg border border-[#2e1a5c] px-3 py-2 text-sm hover:bg-[#1f0f45]"
               >
                 <Share2 className="h-4 w-4" /> Share
               </button>
@@ -171,7 +171,7 @@ export default function Visualizer({ report, audioRef, file, fileName, sampleRat
                 a.click();
                 setTimeout(() => URL.revokeObjectURL(url), 60_000);
               }}
-              className="flex items-center gap-2 rounded-lg border border-[#2a261f] px-3 py-2 text-sm hover:bg-[#1e1a12]"
+              className="flex items-center gap-2 rounded-lg border border-[#2e1a5c] px-3 py-2 text-sm hover:bg-[#1f0f45]"
             >
               <Download className="h-4 w-4" /> Download
             </button>
@@ -180,18 +180,18 @@ export default function Visualizer({ report, audioRef, file, fileName, sampleRat
       </div>
       {exporting && (
         <div className="mt-3">
-          <div className="h-1.5 rounded bg-[#2a261f]">
-            <div className="h-1.5 rounded bg-[#e8a84c]" style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} />
+          <div className="h-1.5 rounded bg-[#2e1a5c]">
+            <div className="h-1.5 rounded bg-[#ff2d95]" style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} />
           </div>
-          <div className="mt-1 flex items-center gap-2 text-xs text-[#9c8f78]">
+          <div className="mt-1 flex items-center gap-2 text-xs text-[#9a86c2]">
             <LoaderCircle className="h-3 w-3 animate-spin" />
             Rendering your video ({Math.round((progress ?? 0) * 100)}%). Keep this window open. Song plus outro: about {minutes} min of video.
           </div>
         </div>
       )}
-      {!canRecord && <div className="mt-2 text-xs text-[#9c8f78]">Video export needs a browser that can encode video, such as Chrome, Edge or Safari.</div>}
-      {message && <div className="mt-2 text-sm text-[#9c8f78]">{message}</div>}
-      <div className="mt-1 text-xs text-[#9c8f78]">
+      {!canRecord && <div className="mt-2 text-xs text-[#9a86c2]">Video export needs a browser that can encode video, such as Chrome, Edge or Safari.</div>}
+      {message && <div className="mt-2 text-sm text-[#9a86c2]">{message}</div>}
+      <div className="mt-1 text-xs text-[#9a86c2]">
         Exports end with a {OUTRO_SECONDS}-second "Powered by Seeing Sounds / YeahMel" card. Every frame is rendered at its exact time, so nothing is dropped however long it takes. Audio comes from your original file, in stereo.
       </div>
     </section>

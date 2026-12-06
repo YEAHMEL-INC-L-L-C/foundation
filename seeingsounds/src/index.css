@@ -5,11 +5,123 @@
 }
 
 body {
-  background-color: #0e0d0b;
-  color: #f0e4cd;
+  background-color: #0a0418;
+  color: #fff0fb;
   font-family: "Archivo Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-variation-settings: "wdth" 100;
   line-height: 1.5;
+}
+
+/* Vice City night: midnight purple, hot pink neon, a sunset on the horizon.
+   The light layers sit behind everything and drift slowly. */
+html { background: #0a0418; }
+body { background: transparent; }
+body::before {
+  content: '';
+  position: fixed;
+  inset: -20%;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(45% 40% at 15% 10%, rgba(255, 45, 149, 0.42), transparent 70%),
+    radial-gradient(50% 45% at 90% 20%, rgba(155, 92, 255, 0.45), transparent 70%),
+    radial-gradient(60% 40% at 60% 105%, rgba(255, 159, 67, 0.35), transparent 70%),
+    radial-gradient(40% 35% at 5% 90%, rgba(45, 226, 230, 0.18), transparent 70%),
+    linear-gradient(180deg, #0a0418 0%, #12062e 55%, #1c0838 100%);
+  animation: vice-drift 30s ease-in-out infinite alternate;
+}
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@keyframes vice-drift {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(3%, -2%) scale(1.06); }
+  100% { transform: translate(-3%, 3%) scale(1.02); }
+}
+
+/* Arriving from yeahmel.com's burst: the app opens as a circle of light. */
+#root { animation: vice-arrive 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes vice-arrive {
+  from { clip-path: circle(0% at 50% 45%); filter: brightness(2.2) saturate(1.4); }
+  60% { filter: brightness(1.2); }
+  to { clip-path: circle(150% at 50% 45%); filter: none; }
+}
+
+/* Elegant italics beside the wide headings, and neon text that shimmers. */
+.serif {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-variation-settings: normal;
+  letter-spacing: -0.01em;
+}
+.neon {
+  background: linear-gradient(100deg, #ff2d95 0%, #ff9f43 25%, #ff2d95 45%, #9b5cff 70%, #2de2e6 90%, #ff2d95 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: neon-flow 7s linear infinite;
+  filter: drop-shadow(0 0 18px rgba(255, 45, 149, 0.35));
+}
+@keyframes neon-flow { to { background-position: -250% 0; } }
+
+/* Neon buttons and cards. */
+.btn-vice {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(120deg, #ff2d95, #c43bff 60%, #ff9f43) !important;
+  color: #fff !important;
+  box-shadow: 0 10px 34px -10px rgba(255, 45, 149, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+.btn-vice:hover { transform: translateY(-2px); box-shadow: 0 16px 44px -12px rgba(255, 45, 149, 1), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.btn-vice::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  left: -60%;
+  z-index: -1;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: skewX(-20deg);
+  animation: vice-sweep 3.6s ease-in-out infinite;
+}
+@keyframes vice-sweep { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+.vice-card {
+  background: rgba(20, 10, 46, 0.6) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.4s, box-shadow 0.4s;
+}
+.vice-card:hover {
+  transform: translateY(-4px);
+  border-color: #ff2d95 !important;
+  box-shadow: 0 24px 60px -28px rgba(255, 45, 149, 0.85), 0 0 0 1px rgba(155, 92, 255, 0.35);
+}
+
+/* Things rise into place as they scroll into view (where supported). */
+@supports (animation-timeline: view()) {
+  .vice-card, main h2 {
+    animation: vice-rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 28%;
+  }
+}
+@keyframes vice-rise { from { opacity: 0; transform: translateY(40px) scale(0.97); filter: blur(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  body::before, #root, .neon, .btn-vice::after, .vice-card, main h2 { animation: none !important; }
+  #root { clip-path: none; filter: none; }
 }
 
 /* The wordmark: dripping paint, like the logo's lettering. */
@@ -22,10 +134,10 @@ body {
 /* Headings and figures: Archivo at its widest, heavy cut. */
 .font-display-wide {
   font-family: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
-  font-weight: 800;
+  font-weight: 900;
   font-stretch: 125%;
   font-variation-settings: "wdth" 125;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 pre, code, .font-mono {
@@ -33,7 +145,7 @@ pre, code, .font-mono {
 }
 
 :focus-visible {
-  outline: 2px solid #e8a84c;
+  outline: 2px solid #ff2d95;
   outline-offset: 2px;
 }
 
@@ -47,7 +159,7 @@ pre, code, .font-mono {
 .legal .home {
   font-family: "Rubik Wet Paint", ui-sans-serif, system-ui, sans-serif;
   font-size: 1.75rem;
-  color: #f0e4cd;
+  color: #fff0fb;
   text-decoration: none;
 }
 .legal h1 {
@@ -66,10 +178,10 @@ pre, code, .font-mono {
   font-size: 1.2rem;
   margin: 2.25rem 0 0.5rem;
 }
-.legal p, .legal li { color: #d9ccb3; }
+.legal p, .legal li { color: #e8d6f7; }
 .legal p { margin: 0.85rem 0; }
-.legal .meta { color: #9c8f78; font-size: 0.9rem; }
+.legal .meta { color: #9a86c2; font-size: 0.9rem; }
 .legal ul { list-style: disc; padding-left: 1.25rem; margin: 0.5rem 0; }
 .legal li { margin: 0.35rem 0; }
-.legal a { color: #e8a84c; }
-.legal strong { color: #f0e4cd; }
+.legal a { color: #ff2d95; }
+.legal strong { color: #fff0fb; }

@@ -32,9 +32,9 @@ function parseTime(t: string): number | null {
 
 function Stamp({ t, onSeek }: { t: string; onSeek: (sec: number) => void }) {
   const sec = parseTime(t);
-  if (sec === null) return <span className="text-xs text-[#9c8f78]">{t}</span>;
+  if (sec === null) return <span className="text-xs text-[#9a86c2]">{t}</span>;
   return (
-    <button type="button" onClick={() => onSeek(sec)} className="font-mono text-xs text-[#e8a84c] hover:underline">
+    <button type="button" onClick={() => onSeek(sec)} className="font-mono text-xs text-[#ff2d95] hover:underline">
       {t}
     </button>
   );
@@ -42,7 +42,7 @@ function Stamp({ t, onSeek }: { t: string; onSeek: (sec: number) => void }) {
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-2 rounded-xl border border-[#2a261f] p-4">
+    <div className="space-y-2 rounded-xl border border-[#2e1a5c] p-4">
       <h3 className="font-display-wide text-lg">{title}</h3>
       {children}
     </div>
@@ -52,7 +52,7 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
 const P = ({ label, text }: { label: string; text: string }) =>
   text ? (
     <p className="text-sm leading-relaxed">
-      <span className="text-[#9c8f78]">{label}: </span>
+      <span className="text-[#9a86c2]">{label}: </span>
       {text}
     </p>
   ) : null;
@@ -108,7 +108,7 @@ export default function SongFeedback({ file, onSeek }: { file: File; onSeek: (se
     <section className="space-y-4">
       <div>
         <h2 className="font-display-wide text-xl">Detailed song feedback</h2>
-        <p className="text-xs text-[#9c8f78]">
+        <p className="text-xs text-[#9a86c2]">
           An AI listens to the song with the measurements above as facts: feeling, lyrics, delivery, mainstream appeal and mix.
           Your song is sent to Google&apos;s Gemini API for this and deleted from it afterwards. See the{' '}
           <a href="/privacy/" className="underline">
@@ -125,24 +125,24 @@ export default function SongFeedback({ file, onSeek }: { file: File; onSeek: (se
             onChange={(e) => setLyrics(e.target.value)}
             placeholder="Lyrics (optional, helps it check what it hears)"
             rows={4}
-            className="w-full rounded-xl border border-[#2a261f] bg-[#14110c] p-3 text-sm"
+            className="w-full rounded-xl border border-[#2e1a5c] bg-[#0f0724] p-3 text-sm"
           />
           <input
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Anything you want it to focus on? (optional)"
-            className="w-full rounded-xl border border-[#2a261f] bg-[#14110c] p-3 text-sm"
+            className="w-full rounded-xl border border-[#2e1a5c] bg-[#0f0724] p-3 text-sm"
           />
           <button
             type="button"
             onClick={run}
             disabled={busy}
-            className="inline-flex items-center gap-2 rounded-full bg-[#e8a84c] px-5 py-2 font-medium text-[#14110c] disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full bg-[#ff2d95] px-5 py-2 font-medium text-[#0f0724] disabled:opacity-60"
           >
             <MessageSquareText className="h-4 w-4" />
             {busy ? 'Listening… this takes a minute or two' : 'Get detailed feedback'}
           </button>
-          {error && <p className="text-sm text-[#e2725b]">{error}</p>}
+          {error && <p className="text-sm text-[#ff4d6d]">{error}</p>}
         </div>
       )}
 
@@ -169,16 +169,16 @@ export default function SongFeedback({ file, onSeek }: { file: File; onSeek: (se
             <ul className="space-y-2">
               {feedback.lyrics.breakdown.map((b, i) => (
                 <li key={i} className="text-sm">
-                  <Stamp t={b.start} onSeek={onSeek} /> <span className="text-[#9c8f78]">– {b.end}</span>{' '}
+                  <Stamp t={b.start} onSeek={onSeek} /> <span className="text-[#9a86c2]">– {b.end}</span>{' '}
                   <span className="font-medium">{b.section}</span>: {b.notes}
                 </li>
               ))}
             </ul>
             {feedback.lyrics.standout_lines.length > 0 && (
-              <ul className="space-y-1 border-t border-[#2a261f] pt-2">
+              <ul className="space-y-1 border-t border-[#2e1a5c] pt-2">
                 {feedback.lyrics.standout_lines.map((l, i) => (
                   <li key={i} className="text-sm">
-                    <Stamp t={l.time} onSeek={onSeek} /> “{l.line}” <span className="text-[#9c8f78]">{l.why}</span>
+                    <Stamp t={l.time} onSeek={onSeek} /> “{l.line}” <span className="text-[#9a86c2]">{l.why}</span>
                   </li>
                 ))}
               </ul>
@@ -202,7 +202,7 @@ export default function SongFeedback({ file, onSeek }: { file: File; onSeek: (se
               {feedback.mix.map((m, i) => (
                 <li key={i} className="text-sm">
                   <span className="font-medium">{m.area}</span> <Stamp t={m.time} onSeek={onSeek} />: {m.note}{' '}
-                  <span className="text-[#9c8f78]">Fix: {m.fix}</span>
+                  <span className="text-[#9a86c2]">Fix: {m.fix}</span>
                 </li>
               ))}
             </ul>
@@ -217,7 +217,7 @@ export default function SongFeedback({ file, onSeek }: { file: File; onSeek: (se
             {feedback.measurement_notes && <P label="About the measurements" text={feedback.measurement_notes} />}
           </Block>
 
-          <button type="button" onClick={() => setFeedback(null)} className="text-sm text-[#9c8f78] underline">
+          <button type="button" onClick={() => setFeedback(null)} className="text-sm text-[#9a86c2] underline">
             Ask again
           </button>
         </div>

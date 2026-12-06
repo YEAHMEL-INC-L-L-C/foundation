@@ -44,7 +44,7 @@ export interface DesignSettings {
 export const DEFAULT_PALETTE: Record<PaletteKey, string> = {
   red: '#fc0114',
   green: '#04a053',
-  yellow: '#fac814',
+  yellow: '#ff9f43',
   teal: '#01a99e',
   pink: '#fc0471',
 };
