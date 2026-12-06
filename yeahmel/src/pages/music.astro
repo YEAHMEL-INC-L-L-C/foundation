@@ -22,7 +22,7 @@ import Status from '../components/Status.astro';
             <span class="tag">{r.kind}{r.year ? ` · ${r.year}` : ''}</span>
             <h2 style="font-size:24px;margin:6px 0">{r.title}</h2>
             <p class="muted" style="margin:0 0 14px">{r.blurb}</p>
-            <form class="buy" method="post" action={`${STORE}/store/checkout`}><input type="hidden" name="item" value={r.slug} /><span class="price">${r.price.toFixed(2)}</span><button class="btn primary" type="submit">Buy</button></form>
+            <form class="buy" method="post" action={`${STORE}/store/checkout`} data-item={r.slug}><input type="hidden" name="item" value={r.slug} /><span class="price">${r.price.toFixed(2)}</span><button class="btn primary" type="submit">Buy</button></form>
           </article>
         ))}
       </div>

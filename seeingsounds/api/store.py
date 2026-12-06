@@ -49,16 +49,30 @@ class Item:
     cents: int
     kind: str  # shown on the receipt and thank-you page
     back: str  # where "cancel" returns to on yeahmel.com
+    folders: tuple[str, ...]  # what the buyer gets: folders under store/ in the media bucket
+    license: str = ""  # anchor on yeahmel.com/licenses, for beat leases
 
+
+# Beat leases, as on yeahmel.com/licenses (keep the two in step). Each beat's
+# files sit in store/<beat>/mp3/, store/<beat>/wav/ and store/<beat>/stems/;
+# a lease includes the folders listed for it.
+LEASES = {
+    "mp3": ("MP3 Lease", 3000, ("mp3",)),
+    "wav": ("WAV Lease", 5000, ("wav", "mp3")),
+    "trackout": ("Trackout Lease", 10000, ("wav", "mp3", "stems")),
+    "premium": ("Premium Lease (Unlimited)", 25000, ("wav", "mp3", "stems")),
+}
+BEATS = {"letsgo": "!LETSGO", "mrclean": "!MRCLEAN", "outer": "!OUTER", "step-right-here": "!STEP RIGHT HERE", "cmon": "!CMON"}
 
 CATALOG: dict[str, Item] = {
-    "if-only-you-knew": Item("If Only You Knew (EP)", 1099, "Digital download", "/music"),
-    "excuse-my-absence": Item("Excuse My Absence (Album)", 1099, "Digital download", "/music"),
-    "letsgo": Item("!LETSGO (beat, MP3 lease)", 3000, "Beat lease", "/beats"),
-    "mrclean": Item("!MRCLEAN (beat, MP3 lease)", 3000, "Beat lease", "/beats"),
-    "outer": Item("!OUTER (beat, MP3 lease)", 3000, "Beat lease", "/beats"),
-    "step-right-here": Item("!STEP RIGHT HERE (beat, MP3 lease)", 3000, "Beat lease", "/beats"),
-    "cmon": Item("!CMON (beat, MP3 lease)", 3000, "Beat lease", "/beats"),
+    "if-only-you-knew": Item("If Only You Knew (EP)", 1099, "Digital download", "/music", ("if-only-you-knew",)),
+    "excuse-my-absence": Item("Excuse My Absence (Album)", 1099, "Digital download", "/music", ("excuse-my-absence",)),
+    **{
+        f"{beat}/{lease}": Item(f"{title}: {lname}", cents, f"Non-exclusive beat license: {lname}", "/beats",
+                                tuple(f"{beat}/{f}" for f in folders), lease)
+        for beat, title in BEATS.items()
+        for lease, (lname, cents, folders) in LEASES.items()
+    },
 }
 SUPPORT_MIN, SUPPORT_MAX = 1, 1000  # dollars
 
@@ -155,16 +169,30 @@ def _gcs(url: str, data: bytes | None = None, content_type: str | None = None):
     return urllib.request.urlopen(req, timeout=30)
 
 
-def list_files(item_id: str) -> list[dict]:
-    """The downloadable files for an item: objects under store/<id>/."""
-    prefix = urllib.parse.quote(f"store/{item_id}/", safe="")
+def _list_folder(folder: str) -> list[dict]:
+    prefix = urllib.parse.quote(f"store/{folder}/", safe="")
     with _gcs(f"https://storage.googleapis.com/storage/v1/b/{media_bucket()}/o?prefix={prefix}&fields=items(name,size)") as r:
         items = json.load(r).get("items", [])
     return [
-        {"file": i["name"].rsplit("/", 1)[-1], "size": int(i.get("size", 0))}
+        {"file": i["name"][len("store/"):], "size": int(i.get("size", 0))}
         for i in items
         if not i["name"].endswith("/") and not i["name"].rsplit("/", 1)[-1].startswith(".")
     ]
+
+
+def list_files(item_id: str) -> list[dict]:
+    """The files an item delivers, as paths under store/ (e.g. "cmon/mp3/CMON.mp3")."""
+    item = CATALOG[item_id]
+    return [f for folder in item.folders for f in _list_folder(folder)]
+
+
+def available(item_id: str) -> bool:
+    """An item is on sale only once every folder it delivers has a file in it."""
+    item = CATALOG[item_id]
+    try:
+        return all(_list_folder(folder) for folder in item.folders)
+    except Exception:
+        return False
 
 
 def save_signup(record: dict) -> None:
@@ -205,6 +233,17 @@ def store_status():
 _last_error: dict = {"message": None}
 
 
+_available_cache: dict = {"at": 0.0, "items": []}
+
+
+@router.get("/api/store/available")
+def store_available():
+    """Which items can be bought right now; pages use it to label the rest "coming soon"."""
+    if time.time() - _available_cache["at"] > 300:
+        _available_cache.update(at=time.time(), items=[i for i in CATALOG if media_bucket() and available(i)])
+    return JSONResponse({"items": _available_cache["items"]}, headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=120"})
+
+
 @router.post("/api/store/checkout")
 async def checkout(request: Request):
     form = await request.form(max_files=0, max_fields=4)
@@ -214,12 +253,18 @@ async def checkout(request: Request):
         return _back("/music", checkout="unknown")
     if not stripe_key():
         return _back(item.back, checkout="unavailable")
+    if not available(item_id):
+        return _back(item.back, checkout="soon")
+    extra = {}
+    if item.license:
+        extra["custom_text"] = {"submit": {"message": f"This is a non-exclusive {LEASES[item.license][0]}. By paying you agree to its terms at {SITE_URL}/licenses#{item.license}."}}
     try:
         s = stripe("POST", "checkout/sessions", {
+            **extra,
             "mode": "payment",
             "line_items": [{"quantity": 1, "price_data": {"currency": "usd", "unit_amount": item.cents,
                                                           "product_data": {"name": item.name, "description": item.kind}}}],
-            "metadata": {"item": item_id},
+            "metadata": {"item": item_id, **({"license": item.license} if item.license else {})},
             "success_url": f"{APP_URL}/store/thanks?session_id={{CHECKOUT_SESSION_ID}}",
             "cancel_url": f"{SITE_URL}{item.back}?checkout=cancelled",
             "allow_promotion_codes": True,
@@ -266,7 +311,7 @@ def download(session_id: str = "", file: str = ""):
     names = {f["file"] for f in list_files(item_id)}
     if file not in names:
         return JSONResponse({"error": "No such file in this order."}, status_code=404)
-    obj = urllib.parse.quote(f"store/{item_id}/{file}", safe="")
+    obj = urllib.parse.quote(f"store/{file}", safe="")
     r = _gcs(f"https://storage.googleapis.com/storage/v1/b/{media_bucket()}/o/{obj}?alt=media")
 
     def chunks():
@@ -274,7 +319,7 @@ def download(session_id: str = "", file: str = ""):
             while block := r.read(1 << 20):
                 yield block
 
-    headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(file)}", "Cache-Control": "private, no-store"}
+    headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(file.rsplit('/', 1)[-1])}", "Cache-Control": "private, no-store"}
     if r.headers.get("Content-Length"):
         headers["Content-Length"] = r.headers["Content-Length"]
     return StreamingResponse(chunks(), media_type=r.headers.get("Content-Type", "application/octet-stream"), headers=headers)
@@ -318,11 +363,14 @@ def thanks(session_id: str = ""):
     sid = urllib.parse.quote(session_id)
     links = "".join(
         f"<li><a class='dl' href='{APP_URL}/api/store/download?session_id={sid}&amp;file={urllib.parse.quote(f['file'])}'>"
-        f"{html.escape(f['file'])}<span>{_size(f['size'])} ↓</span></a></li>"
+        f"{html.escape(f['file'].rsplit('/', 1)[-1])}<span>{_size(f['size'])} ↓</span></a></li>"
         for f in files
     ) or "<li><p>Your files are being prepared. We'll email them to you shortly.</p></li>"
     body = (f"<h1>Thank you.</h1><p>Your support keeps independent music independent. Here’s <strong>{html.escape(item.name)}</strong>.</p>"
-            f"<ul>{links}</ul><p class='note'>Bookmark this page: these links keep working for your order. "
+            f"<ul>{links}</ul>"
+            + (f"<p>Your license: <a href='{SITE_URL}/licenses#{item.license}'>{html.escape(LEASES[item.license][0])} terms</a>. "
+               f"Credit the beat as <strong>Prod. by YeahMel</strong>.</p>" if item.license else "")
+            + f"<p class='note'>Bookmark this page: these links keep working for your order. "
             f"Stripe emailed your receipt. Questions: <a href='mailto:hello@yeahmel.com'>hello@yeahmel.com</a>.</p>"
             f"<p><a href='{SITE_URL}'>Back to yeahmel.com</a></p>")
     return HTMLResponse(THANKS.format(body=body))

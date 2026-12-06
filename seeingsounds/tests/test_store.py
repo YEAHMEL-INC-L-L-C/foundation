@@ -17,22 +17,24 @@ def client(monkeypatch):
         calls.append((method, path, data))
         if method == "POST":
             return {"id": SESSION, "url": "https://checkout.stripe.com/c/pay/x"}
-        return {"id": SESSION, "payment_status": "paid", "metadata": {"item": "cmon"}}
+        return {"id": SESSION, "payment_status": "paid", "metadata": {"item": "cmon/mp3"}}
 
     monkeypatch.setattr(store, "stripe", fake_stripe)
-    monkeypatch.setattr(store, "list_files", lambda item: [{"file": "CMON.mp3", "size": 4_200_000}])
+    monkeypatch.setattr(store, "list_files", lambda item: [{"file": "cmon/mp3/CMON.mp3", "size": 4_200_000}])
+    monkeypatch.setattr(store, "available", lambda item: True)
     c = TestClient(main.app, follow_redirects=False)
     c.calls = calls
     return c
 
 
 def test_checkout_uses_the_catalog_price_not_the_form(client):
-    r = client.post("/api/store/checkout", data={"item": "cmon", "price": "1"})
+    r = client.post("/api/store/checkout", data={"item": "cmon/mp3", "price": "1"})
     assert r.status_code == 303 and r.headers["location"].startswith("https://checkout.stripe.com/")
     _, path, data = client.calls[-1]
     assert path == "checkout/sessions"
     assert data["line_items"][0]["price_data"]["unit_amount"] == 3000
-    assert data["metadata"] == {"item": "cmon"}
+    assert data["metadata"] == {"item": "cmon/mp3", "license": "mp3"}
+    assert "/licenses#mp3" in data["custom_text"]["submit"]["message"]
     assert data["success_url"].endswith("/store/thanks?session_id={CHECKOUT_SESSION_ID}")
 
 
@@ -44,7 +46,7 @@ def test_unknown_item_goes_back_without_calling_stripe(client):
 
 def test_without_a_key_checkout_says_unavailable(client, monkeypatch):
     monkeypatch.delenv("STRIPE_SECRET_KEY")
-    r = client.post("/api/store/checkout", data={"item": "cmon"})
+    r = client.post("/api/store/checkout", data={"item": "cmon/mp3"})
     assert "checkout=unavailable" in r.headers["location"]
 
 
@@ -65,8 +67,8 @@ def test_thanks_page_lists_the_paid_files(client):
 
 def test_thanks_and_download_refuse_unpaid_or_bad_sessions(client, monkeypatch):
     assert client.get("/store/thanks", params={"session_id": "nope"}).status_code == 404
-    monkeypatch.setattr(store, "stripe", lambda *a, **k: {"payment_status": "unpaid", "metadata": {"item": "cmon"}})
-    assert client.get("/api/store/download", params={"session_id": SESSION, "file": "CMON.mp3"}).status_code == 403
+    monkeypatch.setattr(store, "stripe", lambda *a, **k: {"payment_status": "unpaid", "metadata": {"item": "cmon/mp3"}})
+    assert client.get("/api/store/download", params={"session_id": SESSION, "file": "cmon/mp3/CMON.mp3"}).status_code == 403
 
 
 def test_download_refuses_files_outside_the_order(client):
@@ -104,3 +106,22 @@ def test_stripe_errors_are_reported_without_key_fragments(monkeypatch):
     with pytest.raises(store.StripeError):
         store.stripe("GET", "balance")
     assert store._last_error["message"] == "401: Invalid API Key provided: [key]"
+
+
+def test_lease_tiers_price_and_deliver_as_listed():
+    assert store.CATALOG["cmon/mp3"].cents == 3000 and store.CATALOG["cmon/mp3"].folders == ("cmon/mp3",)
+    assert store.CATALOG["outer/wav"].cents == 5000 and set(store.CATALOG["outer/wav"].folders) == {"outer/wav", "outer/mp3"}
+    assert store.CATALOG["letsgo/trackout"].cents == 10000 and "letsgo/stems" in store.CATALOG["letsgo/trackout"].folders
+    assert store.CATALOG["mrclean/premium"].cents == 25000
+
+
+def test_items_without_files_are_not_sold(client, monkeypatch):
+    monkeypatch.setattr(store, "available", lambda item: False)
+    r = client.post("/api/store/checkout", data={"item": "cmon/wav"})
+    assert r.headers["location"].endswith("/beats?checkout=soon")
+    assert client.calls == []
+
+
+def test_thanks_page_links_the_license(client):
+    r = client.get("/store/thanks", params={"session_id": SESSION})
+    assert "/licenses#mp3" in r.text and "Prod. by YeahMel" in r.text
