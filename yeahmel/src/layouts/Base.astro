@@ -1,0 +1,93 @@
+---
+import '../styles/global.css';
+import { NAV, SOCIALS, APP, SOURCE, EMAIL, wix } from '../data/site';
+
+interface Props {
+  title: string;
+  description: string;
+  image?: string;
+}
+const { title, description, image } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const canonical = new URL(path, Astro.site).href;
+const ogImage = image ?? wix('c4e6f7_e8f4828d32974794aaf9d3877c554aee~mv2.jpg', 1200, 630);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YeahMel" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0e0d0b" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap bar">
+        <a href="/" class="brand" aria-label="YeahMel home"><span class="wordmark">YeahMel</span></a>
+        <input type="checkbox" id="menu" class="menu-toggle" aria-label="Open menu" />
+        <label for="menu" class="menu-btn" aria-hidden="true"><span></span><span></span></label>
+        <nav aria-label="Primary">
+          {NAV.map((n) => (
+            <a href={n.href} aria-current={path === n.href || path.startsWith(n.href + '/') ? 'page' : undefined}>{n.label}</a>
+          ))}
+          <a href={APP} class="btn primary small">Seeing Sounds</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="foot">
+      <div class="wrap">
+        <p class="mission">To serve the minds of the hungry, and preserve the integrity of the music.</p>
+        <ul class="socials">
+          {SOCIALS.map((s) => <li><a href={s.href} rel="me noopener" target="_blank">{s.label}</a></li>)}
+        </ul>
+        <p class="faint">
+          © {new Date().getFullYear()} YEAHMEL INC LLC ·
+          <a href={`mailto:${EMAIL}`}>{EMAIL}</a> ·
+          <a href={`${APP}/privacy/`}>Privacy</a> ·
+          <a href={`${APP}/terms/`}>Terms</a> ·
+          <a href={SOURCE}>Source code (AGPL)</a>
+        </p>
+        <p class="faint">Built with Claude <span style="color:var(--pink)">×</span> YeahMel</p>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .skip { position: absolute; left: -9999px; }
+  .skip:focus { left: 16px; top: 12px; z-index: 50; background: var(--amber); color: #0e0d0b; padding: 8px 14px; border-radius: 8px; }
+  .top { position: sticky; top: 0; z-index: 20; background: rgba(14, 13, 11, 0.88); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
+  .brand { text-decoration: none; font-size: 28px; color: var(--ink); line-height: 1; }
+  nav { display: flex; align-items: center; gap: 22px; font-size: 15px; color: var(--muted); }
+  nav a { text-decoration: none; }
+  nav a:hover, nav a[aria-current='page'] { color: var(--ink); }
+  nav a[aria-current='page'] { text-decoration: underline; text-decoration-color: var(--amber); text-underline-offset: 6px; }
+  nav .btn.small { min-height: 36px; padding: 6px 16px; font-size: 14px; color: #0e0d0b; }
+  .menu-toggle, .menu-btn { display: none; }
+  @media (max-width: 900px) {
+    .menu-btn { display: grid; gap: 6px; padding: 12px 6px; cursor: pointer; }
+    .menu-btn span { display: block; width: 24px; height: 2px; background: var(--ink); }
+    nav { display: none; position: absolute; left: 0; right: 0; top: 64px; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px max(5vw, 20px) 20px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 18px; }
+    nav a { padding: 8px 0; }
+    .menu-toggle:checked ~ nav { display: flex; }
+  }
+  .foot { border-top: 1px solid var(--line); padding-block: 48px 40px; margin-top: 0; }
+  .mission { font-stretch: 112%; font-weight: 800; font-size: clamp(20px, 2.4vw, 28px); max-width: 26em; margin: 0 0 22px; }
+  .socials { list-style: none; padding: 0; margin: 0 0 22px; display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); }
+  .socials a { text-decoration: none; }
+  .socials a:hover { color: var(--ink); }
+  .foot a { color: inherit; }
+</style>

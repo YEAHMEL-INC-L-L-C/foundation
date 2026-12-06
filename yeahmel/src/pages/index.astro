@@ -1,0 +1,139 @@
+---
+import Base from '../layouts/Base.astro';
+import Visualizer from '../components/Visualizer.astro';
+import { getCollection } from 'astro:content';
+import { wix, APP, PLUGIN, RELEASES, COMMUNITY, SOCIALS } from '../data/site';
+
+const posts = (await getCollection('blog')).sort((a, b) => +b.data.date - +a.data.date).slice(0, 3);
+const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+---
+<Base
+  title="YeahMel | Independent Hip-Hop Artist, Developer & Music Producer from Cleveland"
+  description="Official website of YeahMel, an independent hip-hop artist, developer and producer from Cleveland, Ohio. Music, ZEAL, beats, Seeing Sounds, live performances and creative services."
+>
+  <section class="band hero">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">YeahMel presents</p>
+        <h1 class="display">Seeing Sounds</h1>
+        <p class="lede">Hear the frame. See the sound. Live key, tempo, chords and visuals for independent artists. Free, in your browser and in your DAW.</p>
+        <div class="btns">
+          <a class="btn primary" href={APP}>Launch Seeing Sounds</a>
+          <a class="btn" href={PLUGIN}>Get the plug-in</a>
+        </div>
+        <p class="faint" style="margin-top:20px">YeahMel · Independent hip-hop artist, developer &amp; music producer</p>
+      </div>
+      <Visualizer />
+    </div>
+  </section>
+
+  <section class="band alt">
+    <div class="wrap split quote-row">
+      <blockquote>
+        “Hip-hop is the foundation of everything I create. As an independent artist performing under the name YeahMel, I use music to document my experiences, challenge myself creatively, and connect with people who see their own stories reflected in mine.”
+      </blockquote>
+      <div>
+        <p class="eyebrow">The independent mission</p>
+        <h2 class="display">To serve the minds of the hungry, and preserve the integrity of the music.</h2>
+        <div class="btns"><a class="btn" href="/portfolio">My story</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="head-row">
+        <h2 class="display">Music</h2>
+        <a class="btn" href="/music">All music</a>
+      </div>
+      <div class="grid cols-3">
+        <a class="card release zeal" href="/zeal">
+          <span class="tag">Coming soon</span>
+          <h3 class="zeal-word">ZEAL</h3>
+          <p class="muted">The independent hip-hop mixtape. Join the Zealots for early access.</p>
+        </a>
+        {RELEASES.map((r) => (
+          <a class="card release" href="/music">
+            <img class="cover" src={wix(r.image, 600)} alt={`${r.title} cover`} loading="lazy" width="600" height="600" />
+            <span class="tag">{r.kind}</span>
+            <h3>{r.title}</h3>
+          </a>
+        ))}
+      </div>
+      <ul class="stream">
+        {SOCIALS.slice(0, 7).map((s) => <li><a href={s.href} target="_blank" rel="noopener">{s.label}</a></li>)}
+      </ul>
+    </div>
+  </section>
+
+  <section class="band alt">
+    <div class="wrap">
+      <h2 class="display">The people around the music</h2>
+      <div class="gallery">
+        {COMMUNITY.map((p) => (
+          <figure>
+            <img src={wix(p.id, 700)} alt={p.alt} loading="lazy" />
+            <figcaption>{p.alt}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="head-row">
+        <h2 class="display">From the blog</h2>
+        <a class="btn" href="/blog">All posts</a>
+      </div>
+      <div class="grid cols-3">
+        {posts.map((p) => (
+          <a class="card post" href={`/blog/${p.id}`}>
+            <span class="faint">{fmt(p.data.date)} · {p.data.minutes} min read</span>
+            <h3>{p.data.title}</h3>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="band alt">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">Work with me</p>
+        <h2 class="display">Beats, features, sessions and shows.</h2>
+        <p class="muted">Custom production, beat feedback, FL Studio help, creative direction, live performances and brand partnerships.</p>
+        <div class="btns"><a class="btn primary" href="/work-with-me">See services</a><a class="btn" href="/beats">Beat store</a></div>
+      </div>
+      <div class="press">
+        <p class="eyebrow">As seen in</p>
+        <p class="outlets">Voyage Ohio · Bold Journey</p>
+        <a class="btn" href="/press">Read the interviews</a>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero { padding-top: clamp(40px, 6vw, 80px); }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+  @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
+  blockquote { margin: 0; font-size: clamp(19px, 2vw, 23px); line-height: 1.5; color: #e2d6bf; border-left: 3px solid var(--pink); padding-left: 22px; }
+  .head-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .head-row h2 { margin: 0; }
+  .release { text-decoration: none; display: flex; flex-direction: column; gap: 6px; }
+  .release:hover, .post:hover { border-color: var(--line-2); background: var(--card-2); }
+  .zeal { justify-content: flex-end; min-height: 280px; background: radial-gradient(90% 70% at 30% 20%, #3a0612 0%, #16140f 70%); }
+  .zeal-word { font-family: 'Rubik Wet Paint', sans-serif; font-weight: 400; font-size: 64px; color: var(--red); letter-spacing: 0.02em; }
+  .stream { list-style: none; padding: 0; margin: 24px 0 0; display: flex; flex-wrap: wrap; gap: 10px; }
+  .stream a { display: inline-block; border: 1px solid var(--line-2); border-radius: 99px; padding: 8px 16px; text-decoration: none; color: var(--muted); font-size: 15px; }
+  .stream a:hover { color: var(--ink); background: var(--card-2); }
+  .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 760px) { .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  figure { margin: 0; }
+  figure img { aspect-ratio: 4 / 5; object-fit: cover; width: 100%; border-radius: 14px; }
+  figcaption { color: var(--faint); font-size: 13px; margin-top: 8px; }
+  .post { text-decoration: none; display: flex; flex-direction: column; gap: 10px; }
+  .press { border: 1px solid var(--line); border-radius: 18px; padding: 28px; }
+  .outlets { font-stretch: 125%; font-weight: 900; font-size: clamp(24px, 3vw, 34px); margin: 0 0 18px; }
+</style>

@@ -1,0 +1,21 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCollection, render } from 'astro:content';
+export async function getStaticPaths() {
+  return (await getCollection('blog')).map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+const { post } = Astro.props;
+const { Content } = await render(post);
+const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+---
+<Base title={`${post.data.title} | YeahMel blog`} description={post.data.description} image={post.data.image}>
+  <article class="band">
+    <div class="wrap">
+      <a href="/blog" class="faint back">← All posts</a>
+      <h1 class="display" style="font-size:clamp(32px,4.6vw,54px);max-width:20em;margin-top:18px">{post.data.title}</h1>
+      <p class="faint">YeahMel · {fmt(post.data.date)}{post.data.minutes ? ` · ${post.data.minutes} min read` : ''}</p>
+      <div class="prose"><Content /></div>
+    </div>
+  </article>
+</Base>
+<style>.back { text-decoration: none; } .back:hover { color: var(--ink); }</style>

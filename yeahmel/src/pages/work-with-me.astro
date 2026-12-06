@@ -1,0 +1,47 @@
+---
+import Base from '../layouts/Base.astro';
+import { SERVICES, BIG_SERVICES, EMAIL } from '../data/site';
+const mail = (s: string) => `mailto:${EMAIL}?subject=${encodeURIComponent(s)}`;
+---
+<Base title="Work with me | YeahMel music production and creative services" description="Book YeahMel for beat feedback, FL Studio help, songwriting, release reviews, creative direction, custom beats, features, live shows and brand partnerships.">
+  <section class="band">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">Work with me</p>
+        <h1 class="display">Sessions, beats, features and shows.</h1>
+        <p class="lede">Tell me what you’re working on. I review every request before confirming times and final pricing.</p>
+        <div class="btns"><a class="btn primary" href={mail('Working together')}>Email {EMAIL}</a></div>
+      </div>
+      <div class="card">
+        <h2 style="font-size:22px;margin-bottom:6px">Sessions</h2>
+        <table class="list">
+          <tbody>
+            {SERVICES.map((s) => (
+              <tr><td><a href={mail(s.title)}>{s.title}</a></td><td class="time">{s.time}</td><td>{s.price}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <section class="band alt">
+    <div class="wrap">
+      <h2 class="display">Bigger projects</h2>
+      <div class="grid cols-3">
+        {BIG_SERVICES.map((s, i) => (
+          <article class="card">
+            <span class="tag">{String(i + 1).padStart(2, '0')}</span>
+            <h3 style="margin:8px 0 10px">{s.title}</h3>
+            <p class="muted" style="margin:0 0 14px">{s.text}</p>
+            <a class="btn" href={mail(s.title)}>Ask about this</a>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+</Base>
+<style>
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
+  @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
+  table.list a { text-decoration: none; } table.list a:hover { color: var(--amber); }
+</style>

@@ -1,0 +1,16 @@
+{
+  "name": "yeahmel-site",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "5.3.0",
+    "@fontsource/rubik-wet-paint": "5.3.0",
+    "astro": "7.4.14"
+  }
+}

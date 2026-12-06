@@ -1,0 +1,44 @@
+---
+import Base from '../layouts/Base.astro';
+import { wix, EMAIL } from '../data/site';
+const tiers = [
+  { amount: 5, name: 'Put something on it' },
+  { amount: 10, name: 'Support the movement' },
+  { amount: 25, name: 'ZEAL supporter' },
+  { amount: 50, name: 'Independent music backer' },
+];
+---
+<Base title="Support YeahMel | Support independent music" description="Support YeahMel directly and help fund independent music, releases, visuals, performances and the continued growth of YeahMel, without giving up ownership.">
+  <section class="band">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">Support independent music</p>
+        <h1 class="display">Support YeahMel</h1>
+        <div class="prose">
+          <p class="lede">YeahMel is built independently, from the music and production to the visuals, releases, content, performances, website and community.</p>
+          <p>If the music has connected with you and you want to put something behind what I’m building, you can support directly. Every contribution makes room to make music, develop visuals, promote releases, perform, build merch and keep growing without giving up ownership or creative control.</p>
+          <p>There is never any obligation. Listening, sharing the music and being part of the community are support too.</p>
+          <p>— Mel</p>
+        </div>
+      </div>
+      <img class="photo" src={wix('c4e6f7_dd38f4429a94478d8d730047581b517f~mv2.jpg', 900)} alt="YeahMel at a live performance with his supporters" />
+    </div>
+  </section>
+  <section class="band alt">
+    <div class="wrap">
+      <h2 class="display">Ways to give</h2>
+      <div class="grid cols-auto">
+        {tiers.map((t) => (
+          <div class="card"><span class="price">${t.amount}</span><p class="muted" style="margin:6px 0 0">{t.name}</p></div>
+        ))}
+      </div>
+      <p class="note" style="margin-top:20px">One-time and monthly support through secure checkout is being set up. Until then, email <a href={`mailto:${EMAIL}?subject=Supporting%20YeahMel`}>{EMAIL}</a>.</p>
+      <p class="faint">Contributions do not provide ownership, royalties, publishing, master or other rights in YeahMel’s music or business.</p>
+    </div>
+  </section>
+</Base>
+<style>
+  .split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+  @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
+  .photo { border-radius: 18px; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+</style>

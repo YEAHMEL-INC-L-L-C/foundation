@@ -1,0 +1,40 @@
+---
+import Base from '../layouts/Base.astro';
+import { wix, RELEASES, SOCIALS } from '../data/site';
+---
+<Base title="Music | YeahMel discography: albums, EPs and mixtapes" description="The official YeahMel discography: If Only You Knew, Excuse My Absence and the upcoming ZEAL mixtape, plus where to stream every release.">
+  <section class="band">
+    <div class="wrap">
+      <p class="eyebrow">Discography</p>
+      <h1 class="display">Music</h1>
+      <p class="lede">Albums, EPs and mixtapes from the mind of YeahMel. Buy direct to support the music, or stream it anywhere.</p>
+      <div class="grid cols-3" style="margin-top:36px">
+        <a class="card zeal" href="/zeal">
+          <span class="tag">Coming soon · Mixtape</span>
+          <h2 class="zeal-word">ZEAL</h2>
+          <p class="muted">Early access for the Zealots.</p>
+        </a>
+        {RELEASES.map((r) => (
+          <article class="card" id={r.slug}>
+            <img class="cover" src={wix(r.image, 700)} alt={`${r.title} cover`} width="700" height="700" />
+            <span class="tag">{r.kind}{r.year ? ` · ${r.year}` : ''}</span>
+            <h2 style="font-size:24px;margin:6px 0">{r.title}</h2>
+            <p class="muted" style="margin:0 0 14px">{r.blurb}</p>
+            <div class="buy"><span class="price">${r.price.toFixed(2)}</span><a class="btn primary" aria-disabled="true" title="Checkout opens soon">Buy · soon</a></div>
+          </article>
+        ))}
+      </div>
+      <p class="note" style="margin-top:22px">Direct checkout is being set up. Until then, every release is on the streaming links below.</p>
+      <h2 class="display" style="margin-top:56px">Stream it</h2>
+      <ul class="stream">{SOCIALS.slice(0, 7).map((s) => <li><a href={s.href} target="_blank" rel="noopener">{s.label}</a></li>)}</ul>
+    </div>
+  </section>
+</Base>
+<style>
+  .zeal { display: flex; flex-direction: column; justify-content: flex-end; min-height: 300px; text-decoration: none; background: radial-gradient(90% 70% at 30% 20%, #3a0612 0%, #16140f 70%); }
+  .zeal-word { font-family: 'Rubik Wet Paint', sans-serif; font-weight: 400; font-size: 72px; color: var(--red); }
+  .buy { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .stream { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+  .stream a { display: inline-block; border: 1px solid var(--line-2); border-radius: 99px; padding: 10px 18px; text-decoration: none; color: var(--muted); }
+  .stream a:hover { color: var(--ink); background: var(--card-2); }
+</style>
