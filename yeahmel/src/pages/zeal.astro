@@ -1,0 +1,36 @@
+---
+import Base from '../layouts/Base.astro';
+import { wix, APP, EMAIL } from '../data/site';
+---
+<Base title="ZEAL | An independent hip-hop mixtape by YeahMel" description="Get early access to ZEAL, an independent hip-hop mixtape by YeahMel. Join the Zealots for early drops, private previews and updates." image={wix('c4e6f7_3a1a8b0bc88b43b8b1b2932f2da444f1~mv2.png', 1200, 630)}>
+  <section class="band zealhero">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">An independent hip-hop mixtape</p>
+        <h1 class="zeal-word">ZEAL</h1>
+        <p class="lede">Hear it before the world does. The Zealots get early access, private previews, merch updates and the occasional note from Mel. Your secrets are safe in the vault; we only write when ZEAL awakens.</p>
+        <div class="btns">
+          <a class="btn primary" href={`mailto:${EMAIL}?subject=Join%20the%20Zealots`}>Join the Zealots</a>
+          <a class="btn" href={`${APP}/zeal/`}>See the ZEAL visuals</a>
+        </div>
+        <p class="faint" style="margin-top:16px">A proper sign-up form arrives with the new site's next update.</p>
+      </div>
+      <img class="art" src={wix('c4e6f7_528c6cf669a8406eb5d4b55390f1adf1~mv2.png', 800)} alt="Two hands reaching, a symbol of someone wanting what you got" />
+    </div>
+  </section>
+  <section class="band alt">
+    <div class="wrap prose">
+      <h2 class="display">Back the movement</h2>
+      <p>Early access is yours whether you spend anything or not. If you want to put something behind the music and help pay for the videos, content, merch, performances and future releases, you can support YeahMel directly.</p>
+      <p class="faint">Support is completely optional and does not buy ownership, royalties, publishing, master or any other rights in ZEAL or YeahMel’s music.</p>
+      <div class="btns"><a class="btn" href="/support">Support YeahMel</a></div>
+    </div>
+  </section>
+</Base>
+<style>
+  .zealhero { background: radial-gradient(70% 80% at 85% 30%, #3a0612 0%, transparent 60%), var(--bg); }
+  .split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+  @media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } }
+  .zeal-word { font-family: 'Rubik Wet Paint', sans-serif; font-weight: 400; font-size: clamp(84px, 14vw, 170px); color: var(--red); line-height: 0.9; }
+  .art { border-radius: 18px; width: 100%; }
+</style>

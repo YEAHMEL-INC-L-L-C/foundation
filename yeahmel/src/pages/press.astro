@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro';
+import { PRESS } from '../data/site';
+---
+<Base title="Press & interviews | YeahMel" description="YeahMel interviews and press features: conversations about music, creativity, independence and the journey behind the YeahMel brand.">
+  <section class="band">
+    <div class="wrap">
+      <p class="eyebrow">Press</p>
+      <h1 class="display">Interviews</h1>
+      <p class="lede">Conversations about music, independence, business and the journey behind YeahMel.</p>
+      <div class="grid cols-2" style="margin-top:36px">
+        {PRESS.map((p) => (
+          <a class="card item" href={p.href} target="_blank" rel="noopener">
+            <span class="tag">{p.outlet}</span>
+            <h2 style="font-size:30px;font-stretch:125%;font-weight:900">{p.title}</h2>
+            <p class="muted">{p.text}</p>
+            <span class="btn">Read the full interview →</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</Base>
+<style>.item { text-decoration: none; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; } .item:hover { background: var(--card-2); }</style>

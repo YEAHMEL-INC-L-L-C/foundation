@@ -1,0 +1,27 @@
+---
+import Base from '../layouts/Base.astro';
+import { wix } from '../data/site';
+---
+<Base title="Portfolio | The journey of YeahMel" description="YeahMel's story: an independent hip-hop artist, producer and songwriter from a low-income background, building a sustainable creative career.">
+  <section class="band">
+    <div class="wrap split">
+      <div class="prose">
+        <p class="eyebrow">Portfolio</p>
+        <h1 class="display">The journey of YeahMel</h1>
+        <p class="lede">I am an independent hip-hop artist, producer and songwriter creating under the name YeahMel. Through music, I explore perseverance, identity, mental resilience, ambition and personal growth.</p>
+        <p>As an independent artist from a low-income background, I have learned to create with limited resources while staying committed to my craft. Every project represents persistence, creativity, and a belief that meaningful art can come from any circumstance when given the chance to grow.</p>
+        <p>My practice extends beyond recording. I study production, audio engineering, visual storytelling, branding and entrepreneurship to build a sustainable creative career. My goal is not only to release impactful music but to contribute to hip-hop culture through innovation, collaboration and community.</p>
+        <p>Support through grants, residencies and creative development opportunities would let me expand my practice, raise the quality of my work, and give more time to music that inspires, connects and empowers others.</p>
+      </div>
+      <div class="stack">
+        <img src={wix('c4e6f7_0aa68ea4336d4f67b71073cd2714e3f5~mv2.jpg', 900)} alt="Journey of YeahMel" />
+        <img src={wix('c4e6f7_ccc63ea17f1b47268cac070e66cbdd5a~mv2.jpeg', 900)} alt="YeahMel live performances" loading="lazy" />
+      </div>
+    </div>
+  </section>
+</Base>
+<style>
+  .split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
+  @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
+  .stack { display: grid; gap: 14px; } .stack img { border-radius: 18px; width: 100%; }
+</style>

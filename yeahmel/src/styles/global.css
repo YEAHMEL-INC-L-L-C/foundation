@@ -1,0 +1,81 @@
+/* yeahmel.com shares its look with app.yeahmel.com: near-black ground, cream
+   type, amber actions, the SS red and pink in the visuals. */
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource/rubik-wet-paint/400.css';
+
+:root {
+  color-scheme: dark;
+  --bg: #0e0d0b;
+  --card: #16140f;
+  --card-2: #1e1a12;
+  --line: #2a261f;
+  --line-2: #3a3328;
+  --ink: #f0e4cd;
+  --muted: #b8ab92;
+  --faint: #9c8f78;
+  --amber: #e8a84c;
+  --amber-2: #f0b965;
+  --yellow: #fac814;
+  --red: #fc0111;
+  --pink: #fb046e;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 17px/1.6 'Archivo Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  overflow-x: clip;
+}
+a { color: inherit; }
+img { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: 1160px; margin: 0 auto; padding-left: max(5vw, 20px); padding-right: max(5vw, 20px); }
+.band { padding-block: clamp(48px, 7vw, 96px); }
+.band.alt { background: #12110d; border-block: 1px solid var(--line); }
+
+h1, h2, h3 { margin: 0; letter-spacing: -0.02em; line-height: 1.05; }
+.display { font-stretch: 125%; font-weight: 900; }
+h1.display { font-size: clamp(40px, 6.4vw, 76px); }
+h2.display { font-size: clamp(28px, 3.6vw, 44px); margin-bottom: 0.5em; }
+h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.eyebrow { color: var(--yellow); font-weight: 700; letter-spacing: 0.16em; font-size: 13px; text-transform: uppercase; margin: 0 0 14px; }
+.lede { color: var(--muted); font-size: clamp(17px, 1.6vw, 20px); max-width: 38em; margin: 18px 0 0; }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); font-size: 14px; }
+.wordmark { font-family: 'Rubik Wet Paint', 'Archivo Variable', sans-serif; font-weight: 400; letter-spacing: 0; }
+
+.btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 22px; border-radius: 999px; font-weight: 650; text-decoration: none; border: 1px solid var(--line-2); color: var(--ink); background: transparent; font-size: 16px; }
+.btn:hover { background: var(--card-2); }
+.btn.primary { background: var(--amber); border-color: var(--amber); color: #0e0d0b; }
+.btn.primary:hover { background: var(--amber-2); }
+.btn[aria-disabled='true'] { opacity: 0.55; pointer-events: none; }
+.btn:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+
+.grid { display: grid; gap: 18px; }
+.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cols-auto { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+@media (max-width: 860px) { .cols-2, .cols-3 { grid-template-columns: minmax(0, 1fr); } }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+.card img.cover { border-radius: 12px; aspect-ratio: 1; object-fit: cover; width: 100%; margin-bottom: 14px; }
+.price { font-weight: 800; font-stretch: 125%; font-size: 22px; }
+.tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--yellow); letter-spacing: 0.08em; text-transform: uppercase; }
+.note { border: 1px dashed var(--line-2); border-radius: 14px; padding: 14px 16px; color: var(--muted); font-size: 15px; }
+
+.prose { max-width: 42em; }
+.prose p, .prose li { color: #e2d6bf; }
+.prose h2 { font-size: 26px; margin: 1.6em 0 0.5em; font-stretch: 112%; font-weight: 800; }
+.prose h3 { margin: 1.4em 0 0.4em; }
+.prose img { border-radius: 14px; margin: 1.4em 0; }
+.prose a { color: var(--amber); }
+
+table.list { width: 100%; border-collapse: collapse; }
+table.list td { padding: 14px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.list td:last-child { text-align: right; white-space: nowrap; font-weight: 700; }
+table.list td.time { color: var(--faint); white-space: nowrap; padding-inline: 16px; }
+@media (max-width: 520px) { table.list td.time { display: none; } }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

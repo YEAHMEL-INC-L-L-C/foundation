@@ -1,0 +1,55 @@
+# Builds yeahmel.com on every change, and deploys it to Cloud Run from main.
+# Deploys sign in to Google Cloud with Workload Identity Federation: GitHub
+# proves which repository and branch is asking, so no key file is stored
+# anywhere. One-time setup: yeahmel/README.md, "Automatic deploys".
+name: yeahmel.com
+
+on:
+  push:
+    paths:
+      - "yeahmel/**"
+      - ".github/workflows/yeahmel-site.yml"
+  pull_request:
+    paths:
+      - "yeahmel/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: yeahmel
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+
+  deploy:
+    # Runs only on main, and only once the repository variables exist.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.GCP_WIF_PROVIDER != ''
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Deploy to Cloud Run
+        run: >
+          gcloud run deploy yeahmel-site --source . --project "${{ vars.GCP_PROJECT }}"
+          --region us-central1 --allow-unauthenticated
+          --memory 256Mi --cpu 1 --concurrency 80
+          --min-instances 0 --max-instances 3 --quiet

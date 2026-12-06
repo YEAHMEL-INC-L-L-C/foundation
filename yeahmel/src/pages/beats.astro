@@ -1,0 +1,34 @@
+---
+import Base from '../layouts/Base.astro';
+import { wix, BEATS, EMAIL } from '../data/site';
+---
+<Base title="Beats | YeahMel beat store and custom production" description="Buy YeahMel beats made in FL Studio, or order a custom beat built around your sound, not a template.">
+  <section class="band">
+    <div class="wrap">
+      <p class="eyebrow">Beat store</p>
+      <h1 class="display">Beats</h1>
+      <p class="lede">Hard-hitting instrumentals made in FL Studio, built to serve the minds of the hungry. Every beat page will soon show its measured tempo and key from Seeing Sounds.</p>
+      <div class="grid cols-auto" style="margin-top:36px">
+        {BEATS.map((b) => (
+          <article class="card" id={b.slug}>
+            <img class="cover" src={wix(b.image, 500)} alt="" width="500" height="500" loading="lazy" />
+            <span class="tag">Beat · MP3 lease</span>
+            <h2 style="font-size:21px;margin:6px 0 12px">{b.title}</h2>
+            <div class="buy"><span class="price">${b.price}</span><a class="btn primary" aria-disabled="true" title="Checkout opens soon">Buy · soon</a></div>
+          </article>
+        ))}
+      </div>
+      <p class="note" style="margin-top:22px">Secure checkout with instant downloads is being set up. To buy a beat now, email <a href={`mailto:${EMAIL}?subject=Beat%20purchase`}>{EMAIL}</a>.</p>
+    </div>
+  </section>
+  <section class="band alt">
+    <div class="wrap">
+      <h2 class="display">Beats on demand</h2>
+      <p class="lede">Custom production built around your sound, not a template. Tell me the mood, references, tempo, influences and direction, and I’ll build an original beat for your project. From $150, depending on scope, stems, usage rights and exclusivity.</p>
+      <div class="btns"><a class="btn primary" href="/work-with-me">Request a custom beat</a></div>
+    </div>
+  </section>
+</Base>
+<style>
+  .buy { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+</style>

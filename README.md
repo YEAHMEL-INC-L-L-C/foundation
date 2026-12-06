@@ -9,6 +9,7 @@ The home of YEAHMEL INC LLC's software.
 | Project | What it is |
 |---|---|
 | [Seeing Sounds](seeingsounds/) | Music-math and visual design studio for independent artists: verified tempo, key, beat-grid and tension analysis of a track, a live visualizer, and video export. Runs as a web app on Google Cloud Run and as a desktop and iOS app. |
+| [yeahmel.com](yeahmel/) | YeahMel's website: music, beats, the ZEAL mixtape, blog, press and services, in the Seeing Sounds look. An Astro static site on Google Cloud Run, replacing the Wix site. |
 
 Each project keeps its own README, setup guide and tests in its folder.
 

@@ -1,0 +1,35 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+const posts = (await getCollection('blog')).sort((a, b) => +b.data.date - +a.data.date);
+const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+---
+<Base title="Blog | YeahMel on independent hip-hop" description="YeahMel's blog: independent hip-hop, music business, production, artist development and behind-the-scenes stories.">
+  <section class="band">
+    <div class="wrap">
+      <p class="eyebrow">Blog</p>
+      <h1 class="display">Independent hip-hop, from the inside</h1>
+      <div class="list">
+        {posts.map((p) => (
+          <a class="row" href={`/blog/${p.id}`}>
+            {p.data.image && <img src={p.data.image + `/v1/fill/w_480,h_300,q_85/${p.data.image.split('/').pop()}`} alt="" loading="lazy" width="480" height="300" />}
+            <div>
+              <span class="faint">{fmt(p.data.date)} · {p.data.minutes} min read</span>
+              <h2>{p.data.title}</h2>
+              <p class="muted">{p.data.description}</p>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</Base>
+<style>
+  .list { display: grid; gap: 14px; margin-top: 32px; }
+  .row { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: center; text-decoration: none; border: 1px solid var(--line); border-radius: 18px; padding: 14px; background: var(--card); }
+  .row:hover { background: var(--card-2); }
+  .row img { border-radius: 12px; aspect-ratio: 8 / 5; object-fit: cover; width: 100%; }
+  .row h2 { font-size: 22px; margin: 6px 0 8px; }
+  .row p { margin: 0; font-size: 15px; }
+  @media (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } }
+</style>
