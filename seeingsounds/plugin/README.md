@@ -103,8 +103,11 @@ python3 ../math_engine.py song.wav
 | Format | Status |
 |---|---|
 | CLAP | Default build. |
-| VST3 | `--features vst3`. NIH-plug's VST3 bindings are GPLv3, so a VST3 binary must be distributed under the GPLv3 (with its source). Not shipped yet. |
+| VST3 | `--features vst3`. NIH-plug's VST3 bindings are GPLv3, which the plug-in's AGPLv3 license allows combining with. Not shipped yet. |
 | AU (Logic) | Not yet. Needs an AU wrapper and an Apple Developer account for signing. |
+
+The plug-in is free software under the GNU AGPL v3 or later, like the rest of
+Seeing Sounds (see `../LICENSE`).
 
 Release builds for macOS and Windows also need code signing (and macOS
 notarization) before other people can load them without warnings.

@@ -120,6 +120,6 @@ Ideas and feedback are welcome. Open an issue to share a suggestion or report a 
 
 ## License
 
-Copyright 2026 YEAHMEL INC LLC. The code is licensed under the [Apache License 2.0](LICENSE).
+Copyright 2026 YEAHMEL INC LLC. Seeing Sounds is free software under the [GNU Affero General Public License v3.0 or later](LICENSE). You may use, study, share and change it; if you share a changed version, or run one as an online service, you must offer its source under the same license.
 
 The Seeing Sounds and YeahMel names and logos are trademarks of YEAHMEL INC LLC and are not covered by the license; see [NOTICE](NOTICE) for which files that includes. The ZEAL artwork and music are not part of this repository.

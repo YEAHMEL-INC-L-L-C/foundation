@@ -549,6 +549,9 @@ export default function App() {
         <a href="mailto:hello@yeahmel.com" className="hover:text-[#f0e4cd]">
           Contact
         </a>
+        <a href="https://github.com/YEAHMEL-INC-L-L-C/foundation" target="_blank" rel="noreferrer" className="hover:text-[#f0e4cd]">
+          Source code (AGPL)
+        </a>
       </footer>
     </div>
   );

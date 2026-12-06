@@ -1,9 +1,15 @@
 foundation
 Copyright 2026 YEAHMEL INC LLC
 
-This repository is licensed under the Apache License, Version 2.0 (see
-LICENSE), except where a project's own NOTICE says otherwise.
+This repository is free software: you can redistribute it and/or modify it
+under the terms of the GNU Affero General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version (see LICENSE), except where a project's own NOTICE
+says otherwise. It is distributed WITHOUT ANY WARRANTY; see the License.
+
+Versions published before December 6, 2026 were released under the Apache
+License, Version 2.0, and copies obtained under it keep that license.
 
 The names "YEAHMEL INC LLC", "YeahMel" and "Seeing Sounds", and their logos,
-are trademarks of YEAHMEL INC LLC. The Apache License does not grant
-permission to use them (see section 6 of the License).
+are trademarks of YEAHMEL INC LLC. The license does not grant permission to
+use them.
