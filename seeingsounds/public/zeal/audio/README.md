@@ -1,7 +1,8 @@
 # ZEAL audio
 
 The /zeal/ page plays files from this folder. They are not committed to git;
-add them on the machine you deploy from, then deploy.
+upload them to the private media bucket (docs/cloud-run.md, "ZEAL files");
+every deploy copies them in.
 
 Name each file `<NN> - <TITLE>.m4a`, exactly as in `zeal/app.js`, for example:
 
