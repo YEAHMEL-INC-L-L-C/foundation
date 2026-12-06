@@ -1,0 +1,28 @@
+---
+// Shows a short message after checkout or sign-up, from the ?checkout= or
+// ?joined= the store server adds when it sends a visitor back.
+---
+<p class="status" role="status" hidden></p>
+<script>
+  const MESSAGES: Record<string, string> = {
+    'checkout=cancelled': 'Checkout cancelled. Nothing was charged.',
+    'checkout=error': 'Checkout couldn’t start. Try again in a minute, or email hello@yeahmel.com.',
+    'checkout=unavailable': 'Checkout isn’t open yet. Email hello@yeahmel.com and Mel will sort you out.',
+    'checkout=amount': 'Choose an amount between $1 and $1,000.',
+    'checkout=thanks': 'Thank you. Your support means everything. A receipt is on its way to your email.',
+    'joined=1': 'You’re in the vault. Welcome to the Zealots.',
+    'joined=email': 'That email address doesn’t look right. Try again?',
+    'joined=error': 'Sign-up couldn’t be saved. Try again in a minute.',
+    'joined=unavailable': 'Sign-up isn’t open yet. Try again soon.',
+  };
+  const q = new URLSearchParams(location.search);
+  for (const [k, v] of q) {
+    const msg = MESSAGES[`${k}=${v}`];
+    const el = document.querySelector<HTMLElement>('.status');
+    if (msg && el) { el.textContent = msg; el.hidden = false; el.dataset.ok = String(v === '1' || v === 'thanks'); }
+  }
+</script>
+<style>
+  .status { margin: 0 0 24px; padding: 14px 18px; border-radius: 14px; border: 1px solid var(--line-2); background: rgba(251, 4, 110, 0.12); color: var(--ink); font-weight: 600; }
+  .status[data-ok='true'] { background: linear-gradient(120deg, rgba(252, 1, 17, 0.25), rgba(251, 4, 110, 0.25)); border-color: var(--pink); }
+</style>

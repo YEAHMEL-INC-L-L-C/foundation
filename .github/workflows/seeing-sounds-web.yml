@@ -55,14 +55,18 @@ jobs:
           fi
       - name: Deploy to Cloud Run
         # Settings not named here (the Gemini key secret, the domain) are kept.
+        # The store reads the Stripe key from Secret Manager and its files
+        # from the media bucket (api/store.py).
         run: >
           gcloud run deploy seeing-sounds --source . --project "${{ vars.GCP_PROJECT }}"
           --region us-central1 --allow-unauthenticated --use-http2
           --memory 8Gi --cpu 4 --concurrency 4 --timeout 3600
           --min-instances 0 --max-instances 3 --quiet
+          --update-secrets STRIPE_SECRET_KEY=stripe-secret-key:latest
+          --update-env-vars "MEDIA_BUCKET=${{ vars.GCP_PROJECT }}-media"
       - name: Check the live app
         run: |
-          for path in / /api/health /zeal/; do
+          for path in / /api/health /api/store/status /zeal/; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://app.yeahmel.com$path")
             echo "$code $path"; [ "$code" = 200 ] || exit 1
           done

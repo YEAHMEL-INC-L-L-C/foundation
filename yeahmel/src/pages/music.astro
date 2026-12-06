@@ -1,12 +1,14 @@
 ---
 import Base from '../layouts/Base.astro';
-import { wix, RELEASES, SOCIALS } from '../data/site';
+import { wix, RELEASES, SOCIALS, STORE } from '../data/site';
+import Status from '../components/Status.astro';
 ---
 <Base title="Music | YeahMel discography: albums, EPs and mixtapes" description="The official YeahMel discography: If Only You Knew, Excuse My Absence and the upcoming ZEAL mixtape, plus where to stream every release.">
   <section class="band">
     <div class="wrap">
       <p class="eyebrow">Discography</p>
       <h1 class="display"><span class="shine">Music</span> <span class="serif hot">from the mind</span></h1>
+      <Status />
       <p class="lede">Albums, EPs and mixtapes from the mind of YeahMel. Buy direct to support the music, or stream it anywhere.</p>
       <div class="grid cols-3" style="margin-top:36px">
         <a class="card zeal" href="/zeal">
@@ -20,11 +22,11 @@ import { wix, RELEASES, SOCIALS } from '../data/site';
             <span class="tag">{r.kind}{r.year ? ` · ${r.year}` : ''}</span>
             <h2 style="font-size:24px;margin:6px 0">{r.title}</h2>
             <p class="muted" style="margin:0 0 14px">{r.blurb}</p>
-            <div class="buy"><span class="price">${r.price.toFixed(2)}</span><a class="btn primary" aria-disabled="true" title="Checkout opens soon">Buy · soon</a></div>
+            <form class="buy" method="post" action={`${STORE}/store/checkout`}><input type="hidden" name="item" value={r.slug} /><span class="price">${r.price.toFixed(2)}</span><button class="btn primary" type="submit">Buy</button></form>
           </article>
         ))}
       </div>
-      <p class="note" style="margin-top:22px">Direct checkout is being set up. Until then, every release is on the streaming links below.</p>
+      <p class="faint" style="margin-top:18px">Secure checkout by Stripe. You get the download right after paying, and a receipt by email.</p>
       <h2 class="display" style="margin-top:56px">Stream it</h2>
       <ul class="stream">{SOCIALS.slice(0, 7).map((s) => <li><a href={s.href} target="_blank" rel="noopener">{s.label}</a></li>)}</ul>
     </div>
