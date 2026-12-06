@@ -173,3 +173,12 @@ def test_zeal_art_manifest_lists_only_images(client, tmp_path, monkeypatch):
 def test_zeal_art_manifest_without_folder(client, tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DIST_DIR", tmp_path)
     assert client.get("/zeal/art/manifest.json").json() == {"files": []}
+
+
+def test_audio_files_get_audio_types():
+    # Static files take their Content-Type from mimetypes; the slim container
+    # image has no system table, so api.main registers these itself.
+    import mimetypes
+
+    assert mimetypes.guess_type("01 - EACH ONE.m4a")[0] == "audio/mp4"
+    assert mimetypes.guess_type("track.mp3")[0] == "audio/mpeg"
