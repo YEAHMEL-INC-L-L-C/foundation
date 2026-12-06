@@ -37,7 +37,14 @@ The desktop and iOS app run the same math in TypeScript on the device, and
 
 ## Deploy
 
-You need the [gcloud CLI](https://cloud.google.com/sdk/docs/install), a Google
+Merging a change to `seeingsounds/` into `main` deploys it: the "Seeing
+Sounds web" workflow builds the container with Cloud Build, deploys it with
+the settings below, adds the ZEAL files (next section), and checks that
+app.yeahmel.com answers. It signs in with Workload Identity Federation (setup:
+`yeahmel/README.md`, "Automatic deploys"). To redeploy without a change, run
+the workflow from the Actions tab.
+
+To deploy by hand instead, you need the [gcloud CLI](https://cloud.google.com/sdk/docs/install), a Google
 Cloud project with billing turned on, and the Cloud Run, Cloud Build and
 Artifact Registry APIs enabled. From the repository root:
 
@@ -74,6 +81,22 @@ gcloud run deploy seeing-sounds \
 
 Also set a budget alert (Billing, then Budgets & alerts) so you get an email
 before spending passes an amount you choose.
+
+## ZEAL files
+
+The ZEAL music and cover art are not in this public repository. They live in
+the private bucket `gs://<project>-media/zeal/`, laid out like `public/zeal/`
+(`audio/`, `art/`, `zeal-cover.jpg`), and each automatic deploy copies them in.
+Create the bucket once, then upload or replace files whenever they change:
+
+```bash
+PROJECT=$(gcloud config get-value project)
+gcloud storage buckets create "gs://$PROJECT-media" --location=us-central1 --uniform-bucket-level-access --public-access-prevention
+gcloud storage cp -r public/zeal/audio public/zeal/art public/zeal/zeal-cover.jpg "gs://$PROJECT-media/zeal/"
+```
+
+Run the upload from the folder that holds your files. The next deploy (or a
+manual run of the workflow) puts them on the site.
 
 ## Song feedback (Gemini)
 

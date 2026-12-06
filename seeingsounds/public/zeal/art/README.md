@@ -2,7 +2,8 @@
 
 The /zeal/ page builds the ZEAL cover from these files and uses the pieces
 on the stage. They are not committed to git (the repository is public);
-add them on the machine you deploy from, then deploy. Anything missing is
+upload them to the private media bucket (docs/cloud-run.md, "ZEAL files");
+every deploy copies them in. Anything missing is
 skipped.
 
     public/zeal/art/

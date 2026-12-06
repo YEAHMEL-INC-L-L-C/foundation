@@ -1,0 +1,68 @@
+# Deploys the Seeing Sounds web app (app.yeahmel.com) to Cloud Run whenever
+# main changes it, the same way as yeahmel.com: Workload Identity Federation,
+# no stored keys (one-time setup: yeahmel/README.md, "Automatic deploys").
+#
+# The ZEAL music and cover art are not in this public repository. They live
+# in the private bucket gs://<project>-media/zeal/ and are copied into the
+# build here, so every deploy includes them (docs/cloud-run.md, "ZEAL files").
+name: Seeing Sounds web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "seeingsounds/**"
+      - "!seeingsounds/plugin/**"
+      - "!seeingsounds/src-tauri/**"
+      - "!seeingsounds/docs/**"
+      - "!seeingsounds/**/*.md"
+      - ".github/workflows/seeing-sounds-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits for the running one.
+concurrency:
+  group: seeing-sounds-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.GCP_WIF_PROVIDER != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: seeingsounds
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Add the ZEAL files from the private bucket
+        run: |
+          bucket="gs://${{ vars.GCP_PROJECT }}-media"
+          if gcloud storage ls "$bucket/zeal/" >/dev/null 2>&1; then
+            gcloud storage cp -r "$bucket/zeal/*" public/zeal/
+            echo "ZEAL files:"; find public/zeal -type f ! -name README.md | sed 's/^/  /'
+          else
+            echo "::warning::$bucket/zeal/ not found, so the ZEAL page will have no music or cover art. See docs/cloud-run.md, \"ZEAL files\"."
+          fi
+      - name: Deploy to Cloud Run
+        # Settings not named here (the Gemini key secret, the domain) are kept.
+        run: >
+          gcloud run deploy seeing-sounds --source . --project "${{ vars.GCP_PROJECT }}"
+          --region us-central1 --allow-unauthenticated --use-http2
+          --memory 8Gi --cpu 4 --concurrency 4 --timeout 3600
+          --min-instances 0 --max-instances 3 --quiet
+      - name: Check the live app
+        run: |
+          for path in / /api/health /zeal/; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://app.yeahmel.com$path")
+            echo "$code $path"; [ "$code" = 200 ] || exit 1
+          done
