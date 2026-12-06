@@ -33,6 +33,11 @@ jobs:
       - run: npm run build
 
   deploy:
+    # One deploy at a time across both sites (they share Cloud Build's
+    # request quota); a newer push waits for the running one.
+    concurrency:
+      group: cloud-run-deploys
+      cancel-in-progress: false
     # Runs only on main, and only once the repository variables exist.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.GCP_WIF_PROVIDER != ''
     needs: build
@@ -48,8 +53,12 @@ jobs:
           service_account: ${{ vars.GCP_DEPLOY_SA }}
       - uses: google-github-actions/setup-gcloud@v2
       - name: Deploy to Cloud Run
-        run: >
-          gcloud run deploy yeahmel-site --source . --project "${{ vars.GCP_PROJECT }}"
-          --region us-central1 --allow-unauthenticated
-          --memory 256Mi --cpu 1 --concurrency 80
-          --min-instances 0 --max-instances 3 --quiet
+        # gcloud polls Cloud Build while it waits, and that polling can hit
+        # Cloud Build's per-minute read quota (HTTP 429). Wait and try again.
+        run: |
+          for attempt in 1 2 3; do
+            gcloud run deploy yeahmel-site --source . --project "${{ vars.GCP_PROJECT }}" --region us-central1 --allow-unauthenticated --memory 256Mi --cpu 1 --concurrency 80 --min-instances 0 --max-instances 3 --quiet && exit 0
+            echo "::warning::Deploy attempt $attempt failed; retrying in $((attempt * 60))s."
+            sleep $((attempt * 60))
+          done
+          exit 1

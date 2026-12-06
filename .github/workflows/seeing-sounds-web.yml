@@ -22,9 +22,10 @@ on:
 permissions:
   contents: read
 
-# One deploy at a time; a newer push waits for the running one.
+# One deploy at a time across both sites (they share Cloud Build's request
+# quota); a newer push waits for the running one.
 concurrency:
-  group: seeing-sounds-web
+  group: cloud-run-deploys
   cancel-in-progress: false
 
 jobs:
@@ -57,13 +58,15 @@ jobs:
         # Settings not named here (the Gemini key secret, the domain) are kept.
         # The store reads the Stripe key from Secret Manager and its files
         # from the media bucket (api/store.py).
-        run: >
-          gcloud run deploy seeing-sounds --source . --project "${{ vars.GCP_PROJECT }}"
-          --region us-central1 --allow-unauthenticated --use-http2
-          --memory 8Gi --cpu 4 --concurrency 4 --timeout 3600
-          --min-instances 0 --max-instances 3 --quiet
-          --update-secrets STRIPE_SECRET_KEY=stripe-secret-key:latest
-          --update-env-vars "MEDIA_BUCKET=${{ vars.GCP_PROJECT }}-media"
+        # gcloud polls Cloud Build while it waits, and that polling can hit
+        # Cloud Build's per-minute read quota (HTTP 429). Wait and try again.
+        run: |
+          for attempt in 1 2 3; do
+            gcloud run deploy seeing-sounds --source . --project "${{ vars.GCP_PROJECT }}" --region us-central1 --allow-unauthenticated --use-http2 --memory 8Gi --cpu 4 --concurrency 4 --timeout 3600 --min-instances 0 --max-instances 3 --quiet --update-secrets STRIPE_SECRET_KEY=stripe-secret-key:latest --update-env-vars "MEDIA_BUCKET=${{ vars.GCP_PROJECT }}-media" && exit 0
+            echo "::warning::Deploy attempt $attempt failed; retrying in $((attempt * 60))s."
+            sleep $((attempt * 60))
+          done
+          exit 1
       - name: Check the live app
         run: |
           for path in / /api/health /api/store/status /zeal/; do
