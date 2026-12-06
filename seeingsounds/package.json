@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Music-math and visual design studio for independent artists.",
   "author": "YEAHMEL INC LLC",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",
   "scripts": {

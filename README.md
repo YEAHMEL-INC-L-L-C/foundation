@@ -14,4 +14,4 @@ Each project keeps its own README, setup guide and tests in its folder.
 
 ## License
 
-Copyright 2026 YEAHMEL INC LLC. Licensed under the [Apache License 2.0](LICENSE). Names and logos are trademarks of YEAHMEL INC LLC and are not licensed; see [NOTICE](NOTICE).
+Copyright 2026 YEAHMEL INC LLC. Free software under the [GNU Affero General Public License v3.0 or later](LICENSE): anyone may use, study, share and change it, and every copy, including one run as an online service, must stay free. Names and logos are trademarks of YEAHMEL INC LLC and are not licensed; see [NOTICE](NOTICE).

@@ -1,10 +1,15 @@
 Seeing Sounds
 Copyright 2026 YEAHMEL INC LLC
 
-The source code and documentation in this directory are licensed under the
-Apache License, Version 2.0 (see LICENSE).
+The source code and documentation in this directory are free software,
+licensed under the GNU Affero General Public License, version 3 or (at your
+option) any later version (see LICENSE). If you run a modified version as a
+network service, section 13 of the License requires you to offer its users
+the source. Versions published before December 6, 2026 were released under
+the Apache License, Version 2.0, and copies obtained under it keep that
+license.
 
-Brand assets are not licensed under the Apache License. The names "Seeing
+Brand assets are not covered by the software license. The names "Seeing
 Sounds", "YeahMel" and "YEAHMEL INC LLC" are trademarks of YEAHMEL INC LLC,
 and the logo artwork is copyright YEAHMEL INC LLC, all rights reserved:
 
@@ -19,7 +24,6 @@ artwork. ZEAL artwork and music are not part of this repository.
 Third-party libraries remain under their own licenses. The audio plug-in
 embeds Archivo (plugin/assets/fonts, SIL Open Font License 1.1) and
 uses NIH-plug (ISC License). Its optional VST3 build links
-GPLv3-licensed VST3 bindings, so a VST3 binary is distributed under the GNU
-GPL v3; the default CLAP build is not affected. Bundled fonts:
+GPLv3-licensed VST3 bindings, which section 13 of the GNU AGPL allows. Bundled fonts:
 Rubik Wet Paint, Archivo, Bungee and DM Serif Display (SIL Open Font
 License 1.1); Permanent Marker (Apache License 2.0).

@@ -41,7 +41,7 @@
     "category": "Music",
     "shortDescription": "See exactly what you hear.",
     "publisher": "YEAHMEL INC LLC",
-    "copyright": "Copyright © 2026 YEAHMEL INC LLC. Licensed under the Apache License 2.0.",
-    "license": "Apache-2.0"
+    "copyright": "Copyright © 2026 YEAHMEL INC LLC. Free software under the GNU AGPL v3 or later.",
+    "license": "AGPL-3.0-or-later"
   }
 }
