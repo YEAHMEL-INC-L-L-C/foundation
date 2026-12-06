@@ -1,0 +1,15 @@
+Seeing Sounds plug-in for Windows (64-bit)
+
+1. Copy "Seeing Sounds.clap" into:
+       C:\Program Files\Common Files\CLAP
+   Make the CLAP folder if it isn't there. Windows will ask for
+   permission; choose Continue.
+2. If Windows SmartScreen warns about the file, it's because this beta
+   isn't code-signed yet. Choose "More info" > "Run anyway" if asked.
+3. FL Studio: Options > Manage plugins > Find installed plugins.
+   Seeing Sounds is under Effects. Put it on the master and press play.
+   Other DAWs that load CLAP plug-ins work too (Bitwig, Reaper, and more).
+
+Free software under the GNU AGPL v3 or later.
+Source, help and updates: https://github.com/YEAHMEL-INC-L-L-C/foundation
+Privacy: https://app.yeahmel.com/privacy/
