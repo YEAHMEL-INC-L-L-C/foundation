@@ -87,3 +87,20 @@ def test_zeal_join_saves_and_rejects_bad_email(client, monkeypatch):
 def test_stripe_form_encoding():
     flat = dict(store._flatten({"line_items": [{"quantity": 1, "price_data": {"unit_amount": 3000}}], "x": True}))
     assert flat == {"line_items[0][quantity]": "1", "line_items[0][price_data][unit_amount]": "3000", "x": "true"}
+
+
+def test_status_names_the_key_kind_but_never_the_key(client, monkeypatch):
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "pk_test_secretvalue123")
+    body = client.get("/api/store/status").json()
+    assert body["key"] == "pk_test" and body["enabled"] is False
+    assert "secretvalue" not in str(body)
+
+
+def test_stripe_errors_are_reported_without_key_fragments(monkeypatch):
+    import io, urllib.error
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_x")
+    err = urllib.error.HTTPError("u", 401, "no", {}, io.BytesIO(b'{"error":{"message":"Invalid API Key provided: sk_test_****abcd"}}'))
+    monkeypatch.setattr(store.urllib.request, "urlopen", lambda *a, **k: (_ for _ in ()).throw(err))
+    with pytest.raises(store.StripeError):
+        store.stripe("GET", "balance")
+    assert store._last_error["message"] == "401: Invalid API Key provided: [key]"

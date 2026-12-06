@@ -108,8 +108,13 @@ def stripe(method: str, path: str, data: dict | None = None) -> dict:
             msg = json.load(e).get("error", {}).get("message", "")
         except Exception:
             msg = ""
+        # Stripe's messages can quote part of a key; never pass that on.
+        msg = re.sub(r"\b(sk|rk|pk)_(test|live)_\S*", "[key]", msg)
+        _last_error["message"] = f"{e.code}: {msg}"[:200] if msg else f"HTTP {e.code}"
+        print(f"stripe {method} {path}: {_last_error['message']}", flush=True)
         raise StripeError(msg or f"Stripe answered {e.code}") from None
     except urllib.error.URLError as e:
+        _last_error["message"] = f"network: {e.reason}"[:200]
         raise StripeError(f"Couldn't reach Stripe ({e.reason})") from None
 
 
@@ -176,10 +181,28 @@ def _back(path: str, **params: str) -> RedirectResponse:
     return RedirectResponse(f"{SITE_URL}{path}{q}", status_code=303)
 
 
+def key_kind(key: str) -> str | None:
+    """Which kind of Stripe key is set (never the key itself), to spot a
+    publishable key pasted where the secret one belongs."""
+    if not key:
+        return None
+    m = re.match(r"(sk|rk|pk)_(test|live)_", key)
+    return m.group(0)[:-1] if m else "unrecognised"
+
+
 @router.get("/api/store/status")
 def store_status():
     key = stripe_key()
-    return {"enabled": bool(key and media_bucket()), "mode": "live" if key.startswith("sk_live_") else "test" if key else None}
+    kind = key_kind(key)
+    return {
+        "enabled": bool(key and media_bucket()) and kind in ("sk_test", "sk_live", "rk_test", "rk_live"),
+        "mode": "live" if kind and kind.endswith("live") else "test" if key else None,
+        "key": kind,
+        "last_error": _last_error["message"],
+    }
+
+
+_last_error: dict = {"message": None}
 
 
 @router.post("/api/store/checkout")
