@@ -16,6 +16,7 @@ file is deleted before the math runs. Nothing is kept after the response.
 Cloud Run caps HTTP/1 request bodies at 32 MiB, so deploy with --use-http2
 (the container serves HTTP/2 cleartext through Hypercorn). See docs/cloud-run.md.
 """
+import mimetypes
 import os
 import shutil
 import sys
@@ -36,6 +37,11 @@ if str(ROOT) not in sys.path:
 import math_engine  # noqa: E402
 import visual_engine  # noqa: E402
 from api import ai_provider  # noqa: E402
+
+# The slim Python image has no system MIME table, so without these the ZEAL
+# songs and art go out as application/octet-stream, which Safari won't play.
+for _type, _ext in (("audio/mp4", ".m4a"), ("audio/mpeg", ".mp3"), ("audio/wav", ".wav"), ("image/webp", ".webp")):
+    mimetypes.add_type(_type, _ext)
 
 # Optional upload cap in bytes; 0 (the default) means no limit.
 MAX_BODY_BYTES = int(os.environ.get("MAX_BODY_BYTES", "0"))
