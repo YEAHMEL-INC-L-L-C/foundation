@@ -26,10 +26,19 @@ not a transcription: vocals, melodies and 808 overtones can add notes.
 
 ## Get it without building
 
-Every change to `plugin/` builds macOS and Windows versions on GitHub Actions
-(workflow "Seeing Sounds plug-in"). Open the latest run and download
-**Seeing Sounds macOS** or **Seeing Sounds Windows** under Artifacts (you need
-to be signed in to GitHub).
+Download the latest release (no GitHub account needed):
+
+- **Mac** (Apple silicon and Intel):
+  <https://github.com/YEAHMEL-INC-L-L-C/foundation/releases/latest/download/Seeing-Sounds-macOS.zip>
+- **Windows** (64-bit):
+  <https://github.com/YEAHMEL-INC-L-L-C/foundation/releases/latest/download/Seeing-Sounds-Windows.zip>
+
+Each zip holds the plug-in and an `INSTALL.txt` with these steps.
+
+To publish a new release, raise `version` in `Cargo.toml`, merge, then run the
+"Seeing Sounds plug-in" workflow on `main` from the Actions tab with **Publish a
+release** ticked. Every other change to `plugin/` also builds both zips as run
+artifacts (download needs a GitHub sign-in).
 
 - **Windows:** unzip and put `Seeing Sounds.clap` in
   `C:\Program Files\Common Files\CLAP`.

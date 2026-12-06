@@ -1,5 +1,9 @@
 # Builds the Seeing Sounds plug-in for macOS and Windows, so it can be tried
 # without installing Rust. Download from the run's "Artifacts" section.
+#
+# To publish a release anyone can download without a GitHub account: Actions >
+# "Seeing Sounds plug-in" > Run workflow on main, with "Publish a release"
+# ticked. It tags plugin-v<version from Cargo.toml> and attaches both zips.
 name: Seeing Sounds plug-in
 
 on:
@@ -11,6 +15,11 @@ on:
     paths:
       - "seeingsounds/plugin/**"
   workflow_dispatch:
+    inputs:
+      release:
+        description: Publish a release (from main) with the version in Cargo.toml
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -37,18 +46,54 @@ jobs:
       # Ad-hoc signature (not notarized): enough for Apple silicon to load it
       # once the download quarantine is removed (see plugin/README.md).
       - run: codesign --force --deep --sign - "target/bundled/Seeing Sounds.clap"
-      - run: cd target/bundled && ditto -c -k --keepParent "Seeing Sounds.clap" "Seeing Sounds macOS.zip"
+      - run: |
+          mkdir -p "target/pkg/Seeing Sounds"
+          cp -R "target/bundled/Seeing Sounds.clap" "target/pkg/Seeing Sounds/"
+          cp release/INSTALL-macOS.txt "target/pkg/Seeing Sounds/INSTALL.txt"
+          cd target/pkg && ditto -c -k --keepParent "Seeing Sounds" Seeing-Sounds-macOS.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Seeing Sounds macOS
-          path: seeingsounds/plugin/target/bundled/Seeing Sounds macOS.zip
+          path: seeingsounds/plugin/target/pkg/Seeing-Sounds-macOS.zip
 
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - run: cargo xtask bundle seeing_sounds_plugin --release
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "target/pkg/Seeing Sounds" | Out-Null
+          Copy-Item -Recurse "target/bundled/Seeing Sounds.clap" "target/pkg/Seeing Sounds/"
+          Copy-Item release/INSTALL-Windows.txt "target/pkg/Seeing Sounds/INSTALL.txt"
+          Compress-Archive -Path "target/pkg/Seeing Sounds" -DestinationPath target/pkg/Seeing-Sounds-Windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Seeing Sounds Windows
-          path: seeingsounds/plugin/target/bundled/Seeing Sounds.clap
+          path: seeingsounds/plugin/target/pkg/Seeing-Sounds-Windows.zip
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main'
+    needs: [test, macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          tag="plugin-v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::$tag already exists. Raise the version in seeingsounds/plugin/Cargo.toml first."
+            exit 1
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Seeing Sounds plug-in $version (beta)" \
+            --notes-file release/NOTES.md --latest \
+            "$GITHUB_WORKSPACE/dist/Seeing-Sounds-macOS.zip" "$GITHUB_WORKSPACE/dist/Seeing-Sounds-Windows.zip"

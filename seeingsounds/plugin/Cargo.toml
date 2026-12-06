@@ -1,6 +1,6 @@
 [package]
 name = "seeing_sounds_plugin"
-version = "0.1.0"
+version = "0.2.0"
 description = "Seeing Sounds as an audio plug-in: live tempo and key in the DAW"
 authors = ["YEAHMEL INC LLC"]
 license = "AGPL-3.0-or-later"
