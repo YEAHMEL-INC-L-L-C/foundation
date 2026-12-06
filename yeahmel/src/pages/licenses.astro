@@ -1,0 +1,71 @@
+---
+import Base from '../layouts/Base.astro';
+import { LICENSES, EMAIL } from '../data/site';
+const ROWS: [string, keyof (typeof LICENSES)[number]][] = [
+  ['Price', 'price'], ['Files', 'files'], ['Sales / downloads', 'units'], ['Audio streams', 'streams'],
+  ['Music videos', 'videos'], ['Paid live shows', 'shows'], ['Radio', 'radio'], ['Term', 'term'],
+];
+---
+<Base title="Beat licenses | YeahMel" description="YeahMel beat licenses: MP3, WAV, Trackout and Premium leases, what each allows, and the terms that come with every lease.">
+  <section class="band">
+    <div class="wrap">
+      <p class="eyebrow">Beat licenses</p>
+      <h1 class="display"><span class="serif">Know</span> <span class="shine">what you get</span></h1>
+      <p class="lede">Every YeahMel beat is leased, not sold outright: you get the rights below, and YeahMel keeps owning the beat and may lease it to other artists. Want it all to yourself? Ask about exclusive rights.</p>
+      <div class="scroll" style="margin-top:34px">
+        <table class="lic-table">
+          <thead><tr><th></th>{LICENSES.map((l) => <th id={l.id}>{l.name}</th>)}</tr></thead>
+          <tbody>
+            {ROWS.map(([label, key]) => (
+              <tr><th scope="row">{label}</th>{LICENSES.map((l) => <td>{key === 'price' ? `$${l.price}` : l[key]}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <section class="band alt">
+    <div class="wrap prose">
+      <h2 class="display">Terms for every lease</h2>
+      <p>When you buy a lease, YEAHMEL INC LLC ("YeahMel", the producer) grants you, the buyer, a non-exclusive, non-transferable license to use the beat in one new song of your own, within the limits of the license you bought. By completing checkout you agree to these terms.</p>
+      <h3>What you can do</h3>
+      <ul>
+        <li>Record your own vocals and original material over the beat to make one new song.</li>
+        <li>Release that song on streaming services, sell it as downloads, and perform it, up to your license's limits for sales, streams, music videos, live shows and radio.</li>
+        <li>Monetize the song's streams and its music videos within those limits.</li>
+      </ul>
+      <h3>What stays with YeahMel</h3>
+      <ul>
+        <li>YeahMel keeps the copyright in the beat. You own your lyrics, vocals and other original contributions.</li>
+        <li>YeahMel keeps <strong>50% of the songwriting and publishing</strong> share of the new song; you keep the other 50%. Register the song with your performing rights organization accordingly.</li>
+        <li>YeahMel may keep leasing the beat to other artists, and may sell exclusive rights to it.</li>
+      </ul>
+      <h3>What you can't do</h3>
+      <ul>
+        <li>Resell, re-lease, share or give away the beat itself, alone or with only minor changes.</li>
+        <li>Register the beat or your song with YouTube Content ID or any similar system, or claim the beat as your own.</li>
+        <li>Use the beat in film, TV, advertising, video games or other sync uses without a separate agreement.</li>
+        <li>Transfer or sell your license to anyone else.</li>
+      </ul>
+      <h3>Credit</h3>
+      <p>Credit the beat as <strong>"Prod. by YeahMel"</strong> in the song title or credits wherever credits are shown, including streaming services and video descriptions.</p>
+      <h3>Limits, term and upgrades</h3>
+      <p>The license lasts for its term from the day you buy it, or until you reach any of its limits, whichever comes first. To keep going past a limit, upgrade to a higher license: write to us and pay the difference. If someone later buys exclusive rights to the beat, your lease stays valid for its term and limits, but the beat won't be leased again.</p>
+      <h3>Exclusive rights and custom beats</h3>
+      <p>Exclusive rights and custom production are agreed individually. <a href="/work-with-me">Contact the team</a> or write to <a href={`mailto:${EMAIL}?subject=Exclusive%20rights`}>{EMAIL}</a>.</p>
+      <h3>Everything else</h3>
+      <p>Files are delivered as digital downloads right after payment. If a file is faulty, write to us and we'll replace it. The beat is provided as is; YeahMel's liability under a lease is limited to the price you paid. These terms are governed by the laws of the State of Ohio.</p>
+      <p class="faint">Last updated December 6, 2026.</p>
+    </div>
+  </section>
+</Base>
+<style>
+  .scroll { overflow-x: auto; }
+  .lic-table { width: 100%; min-width: 620px; border-collapse: separate; border-spacing: 0; }
+  .lic-table th, .lic-table td { padding: 14px 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-size: 15px; }
+  .lic-table thead th { font-stretch: 112%; font-weight: 850; font-size: 16px; color: var(--ink); border-bottom: 2px solid var(--pink); }
+  .lic-table tbody th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .lic-table tbody tr:first-child td { font-stretch: 125%; font-weight: 900; font-size: 22px; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lic-table th:target { background: rgba(251, 4, 110, 0.12); }
+  @media (max-width: 640px) { .lic-table th, .lic-table td { padding: 10px; font-size: 13px; } }
+</style>

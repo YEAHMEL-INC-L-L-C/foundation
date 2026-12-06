@@ -127,3 +127,11 @@ export const COMMUNITY = [
   { id: 'c4e6f7_bd24888492114c2da7e229aa26a4edb2~mv2.jpeg', alt: 'Dean, a close supporter of YeahMel' },
   { id: 'c4e6f7_d3deb760fb1a46d79f56e13d4ad30ae0~mv2.jpeg', alt: 'Gavin, a huge supporter of YeahMel, in YeahMel gear' },
 ];
+
+/** Beat licenses. Prices must match LEASES in seeingsounds/api/store.py. */
+export const LICENSES = [
+  { id: 'mp3', name: 'MP3 Lease', price: 30, files: 'MP3 (320 kbps, untagged)', units: '2,500', streams: '50,000', videos: '1', shows: 'Non-profit only', radio: 'None', term: '5 years' },
+  { id: 'wav', name: 'WAV Lease', price: 50, files: 'WAV + MP3', units: '5,000', streams: '150,000', videos: '1', shows: 'Yes', radio: '2 stations', term: '5 years' },
+  { id: 'trackout', name: 'Trackout Lease', price: 100, files: 'WAV + MP3 + stems (trackouts)', units: '10,000', streams: '500,000', videos: '2', shows: 'Yes', radio: 'Unlimited', term: '10 years' },
+  { id: 'premium', name: 'Premium Lease (Unlimited)', price: 250, files: 'WAV + MP3 + stems (trackouts)', units: 'Unlimited', streams: 'Unlimited', videos: 'Unlimited', shows: 'Yes', radio: 'Unlimited', term: 'Lifetime' },
+];

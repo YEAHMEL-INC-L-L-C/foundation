@@ -106,7 +106,36 @@ function origin() {
   } catch {}
 }
 
+// Items whose files aren't uploaded yet are labelled "soon" (the server
+// refuses them anyway; this just says so up front).
+async function availability() {
+  const forms = document.querySelectorAll<HTMLElement>('[data-item]');
+  if (!forms.length) return;
+  try {
+    const r = await fetch('https://app.yeahmel.com/api/store/available');
+    const ok = new Set<string>((await r.json()).items);
+    for (const el of forms) {
+      if (ok.has(el.dataset.item!)) continue;
+      el.classList.add('soon');
+      const btn = el.matches('form') ? el.querySelector<HTMLButtonElement>('button') : null;
+      if (btn) { btn.textContent = 'Coming soon'; btn.setAttribute('aria-disabled', 'true'); }
+    }
+    for (const form of document.querySelectorAll<HTMLFormElement>('form.buy')) {
+      const btn = form.querySelector<HTMLButtonElement>('button');
+      const update = () => {
+        const picked = form.querySelector<HTMLInputElement>('input[name=item]:checked');
+        if (!picked || !btn) return;
+        const sold = ok.has(picked.value);
+        btn.textContent = sold ? 'Buy license' : 'Coming soon';
+        btn.setAttribute('aria-disabled', String(!sold));
+      };
+      if (form.querySelector('input[type=radio][name=item]')) { form.addEventListener('change', update); update(); }
+    }
+  } catch {}
+}
+
 origin();
+availability();
 reveal();
 pointer();
 bursts();

@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { wix, BEATS, STORE } from '../data/site';
+import { wix, BEATS, STORE, LICENSES } from '../data/site';
 import Status from '../components/Status.astro';
 ---
 <Base title="Beats | YeahMel beat store and custom production" description="Buy YeahMel beats made in FL Studio, or order a custom beat built around your sound, not a template.">
@@ -14,13 +14,21 @@ import Status from '../components/Status.astro';
         {BEATS.map((b) => (
           <article class="card" id={b.slug}>
             <img class="cover" src={wix(b.image, 500)} alt="" width="500" height="500" loading="lazy" />
-            <span class="tag">Beat · MP3 lease</span>
+            <span class="tag">Beat · FL Studio</span>
             <h2 style="font-size:21px;margin:6px 0 12px">{b.title}</h2>
-            <form class="buy" method="post" action={`${STORE}/store/checkout`}><input type="hidden" name="item" value={b.slug} /><span class="price">${b.price}</span><button class="btn primary" type="submit">Buy</button></form>
+            <form class="buy" method="post" action={`${STORE}/store/checkout`}>
+              <fieldset class="lic">
+                <legend class="faint">License</legend>
+                {LICENSES.map((l, i) => (
+                  <label data-item={`${b.slug}/${l.id}`}><input type="radio" name="item" value={`${b.slug}/${l.id}`} checked={i === 0} /><span>{l.name.replace(' (Unlimited)', '')}</span><b>${l.price}</b></label>
+                ))}
+              </fieldset>
+              <button class="btn primary" type="submit">Buy license</button>
+            </form>
           </article>
         ))}
       </div>
-      <p class="faint" style="margin-top:18px">Secure checkout by Stripe. The MP3 downloads right after paying. For WAVs, stems or exclusive rights, see Beats on demand below.</p>
+      <p class="faint" style="margin-top:18px">Secure checkout by Stripe; files download right after paying. All licenses are non-exclusive. <a href="/licenses">Compare licenses and read the terms</a>. For exclusive rights, see Beats on demand below.</p>
     </div>
   </section>
   <section class="band alt">
@@ -32,5 +40,14 @@ import Status from '../components/Status.astro';
   </section>
 </Base>
 <style>
-  .buy { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .buy { display: grid; gap: 12px; }
+  .lic { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+  .lic legend { margin-bottom: 4px; }
+  .lic label { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; font-size: 15px; transition: border-color 0.25s, background 0.25s; }
+  .lic label:hover { border-color: var(--line-2); }
+  .lic label:has(input:checked) { border-color: var(--pink); background: rgba(251, 4, 110, 0.14); }
+  .lic input { position: absolute; opacity: 0; pointer-events: none; }
+  .lic b { font-stretch: 125%; }
+  .lic label.soon { opacity: 0.55; }
+  .lic label.soon b::after { content: ' · soon'; font-weight: 400; font-size: 12px; color: var(--faint); font-stretch: 100%; }
 </style>

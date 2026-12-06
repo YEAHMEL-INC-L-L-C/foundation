@@ -109,9 +109,13 @@ yeahmel.com post plain forms to it.
   service account the service runs as. Start with the test key (`sk_test_`);
   to go live, add a new version with the live key
   (`gcloud secrets versions add stripe-secret-key --data-file=-`) and redeploy.
-- Files for an item go under `gs://<project>-media/store/<item id>/`, for
-  example `store/cmon/CMON.mp3`; everything in that folder is offered for
-  download after payment. ZEAL sign-ups are saved under `signups/zeal/`.
+- Files live in `gs://<project>-media/store/`: an album's under
+  `store/<album id>/` (e.g. `store/excuse-my-absence/`), a beat's under
+  `store/<beat>/mp3/`, `store/<beat>/wav/` and `store/<beat>/stems/`. Each
+  lease delivers the folders `LEASES` lists for it (WAV: wav + mp3; Trackout
+  and Premium: wav + mp3 + stems). An item can't be bought until every folder
+  it delivers has a file; `/api/store/available` lists what can. ZEAL
+  sign-ups are saved under `signups/zeal/`.
 - `/api/store/status` says whether the store is on and in which mode.
 
 ## Song feedback (Gemini)
