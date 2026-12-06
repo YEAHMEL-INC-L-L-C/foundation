@@ -98,6 +98,22 @@ gcloud storage cp -r public/zeal/audio public/zeal/art public/zeal/zeal-cover.jp
 Run the upload from the folder that holds your files. The next deploy (or a
 manual run of the workflow) puts them on the site.
 
+## Store (Stripe)
+
+`api/store.py` runs YeahMel's store for yeahmel.com: Stripe Checkout for
+music and beats, the thank-you page with downloads (`/store/thanks`), support
+payments, and the ZEAL list. Prices are in its `CATALOG`; the pages on
+yeahmel.com post plain forms to it.
+
+- The Stripe secret key is the secret `stripe-secret-key`, read by the
+  service account the service runs as. Start with the test key (`sk_test_`);
+  to go live, add a new version with the live key
+  (`gcloud secrets versions add stripe-secret-key --data-file=-`) and redeploy.
+- Files for an item go under `gs://<project>-media/store/<item id>/`, for
+  example `store/cmon/CMON.mp3`; everything in that folder is offered for
+  download after payment. ZEAL sign-ups are saved under `signups/zeal/`.
+- `/api/store/status` says whether the store is on and in which mode.
+
 ## Song feedback (Gemini)
 
 "Get detailed feedback" in the studio sends the song, any lyrics and notes, and

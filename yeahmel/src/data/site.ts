@@ -10,6 +10,8 @@ export const APP = 'https://app.yeahmel.com';
 export const PLUGIN = 'https://github.com/YEAHMEL-INC-L-L-C/foundation/releases/latest';
 export const SOURCE = 'https://github.com/YEAHMEL-INC-L-L-C/foundation';
 export const EMAIL = 'hello@yeahmel.com';
+/** The store server (Stripe checkout, downloads, sign-ups) lives with the app. */
+export const STORE = `${APP}/api`;
 
 export const NAV = [
   { href: '/music', label: 'Music' },

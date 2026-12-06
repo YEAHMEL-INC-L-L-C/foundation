@@ -37,6 +37,7 @@ if str(ROOT) not in sys.path:
 import math_engine  # noqa: E402
 import visual_engine  # noqa: E402
 from api import ai_provider  # noqa: E402
+from api import store  # noqa: E402
 
 # The slim Python image has no system MIME table, so without these the ZEAL
 # songs and art go out as application/octet-stream, which Safari won't play.
@@ -81,6 +82,9 @@ async def _read_mono(request: Request):
         except Exception as exc:  # soundfile raises several types for unreadable audio
             return None, _error(400, f"Could not read this audio: {exc}")
     return audio, None
+
+
+app.include_router(store.router)
 
 
 @app.get("/api/health")

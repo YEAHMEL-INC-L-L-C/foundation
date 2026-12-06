@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
-import { wix, EMAIL } from '../data/site';
+import { wix, STORE } from '../data/site';
+import Status from '../components/Status.astro';
 const tiers = [
   { amount: 5, name: 'Put something on it' },
   { amount: 10, name: 'Support the movement' },
@@ -27,18 +28,51 @@ const tiers = [
   <section class="band alt">
     <div class="wrap">
       <h2 class="display">Ways to give</h2>
-      <div class="grid cols-auto">
-        {tiers.map((t) => (
-          <div class="card"><span class="price">${t.amount}</span><p class="muted" style="margin:6px 0 0">{t.name}</p></div>
-        ))}
-      </div>
-      <p class="note" style="margin-top:20px">One-time and monthly support through secure checkout is being set up. Until then, email <a href={`mailto:${EMAIL}?subject=Supporting%20YeahMel`}>{EMAIL}</a>.</p>
+      <Status />
+      <form class="give" method="post" action={`${STORE}/store/support`}>
+        <fieldset class="freq">
+          <legend class="faint">How often</legend>
+          <label><input type="radio" name="frequency" value="once" checked /> One time</label>
+          <label><input type="radio" name="frequency" value="monthly" /> Monthly</label>
+        </fieldset>
+        <div class="grid cols-auto tiers">
+          {tiers.map((t, i) => (
+            <label class="card tier"><input type="radio" name="amount" value={t.amount} checked={i === 1} /><span class="price">${t.amount}</span><span class="muted">{t.name}</span></label>
+          ))}
+          <label class="card tier other"><span class="muted">Other amount</span><span class="amt">$<input type="number" name="custom" min="1" max="1000" step="1" inputmode="numeric" placeholder="20" /></span></label>
+        </div>
+        <button class="btn primary" type="submit" style="margin-top:22px">Support with Stripe</button>
+      </form>
       <p class="faint">Contributions do not provide ownership, royalties, publishing, master or other rights in YeahMel’s music or business.</p>
     </div>
   </section>
 </Base>
+<script>
+  // "Other amount" wins when filled in: it becomes the amount sent.
+  const form = document.querySelector<HTMLFormElement>('form.give');
+  form?.addEventListener('submit', () => {
+    const custom = form.querySelector<HTMLInputElement>('input[name=custom]');
+    if (custom?.value) {
+      form.querySelectorAll<HTMLInputElement>('input[name=amount]').forEach((r) => (r.checked = false));
+      const h = document.createElement('input');
+      Object.assign(h, { type: 'hidden', name: 'amount', value: custom.value });
+      form.append(h);
+    }
+  });
+  form?.querySelector('input[name=custom]')?.addEventListener('focus', () => form.querySelectorAll<HTMLInputElement>('input[name=amount]').forEach((r) => (r.checked = false)));
+</script>
 <style>
   .split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
   @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
   .photo { border-radius: 18px; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+  .freq { border: 0; padding: 0; margin: 0 0 16px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .freq legend { margin-bottom: 8px; }
+  .freq label { border: 1px solid var(--line-2); border-radius: 99px; padding: 8px 16px; cursor: pointer; }
+  .freq label:has(input:checked) { background: var(--grad); border-color: transparent; color: #fff; }
+  .freq input, .tier input[type='radio'] { position: absolute; opacity: 0; pointer-events: none; }
+  .tier { display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+  .tier:has(input:checked) { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink), 0 20px 50px -24px rgba(251, 4, 110, 0.9); }
+  .amt { font-weight: 850; font-size: 22px; display: flex; align-items: center; gap: 4px; }
+  .amt input { width: 100%; font: inherit; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--line-2); padding: 2px 0; }
+  .amt input:focus { outline: none; border-color: var(--pink); }
 </style>
