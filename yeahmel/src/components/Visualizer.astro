@@ -5,22 +5,22 @@ import { APP } from '../data/site';
 interface Props { bpm?: number; label?: string; detail?: string; }
 const { bpm = 160, label = 'Seeing Sounds', detail = '160 BPM · C# minor' } = Astro.props;
 ---
-<a class="vis" href={APP} aria-label="Open Seeing Sounds" data-bpm={bpm}>
+<a class="vis" href={APP} aria-label="Open Seeing Sounds" data-bpm={bpm} data-burst>
   <canvas aria-hidden="true"></canvas>
   <div class="top"><span>Live: <b>{label}</b></span><span>{detail}</span></div>
   <div class="bot"><div><div class="who">YeahMel</div><div class="ttl">See the sound</div></div><span class="go">Open the app →</span></div>
 </a>
 
 <style>
-  .vis { position: relative; display: block; aspect-ratio: 52 / 34; min-height: 260px; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; color: var(--ink); text-decoration: none; background: radial-gradient(70% 60% at 50% 50%, #1e1a12 0%, #0e0d0b 70%); }
+  .vis { position: relative; display: block; aspect-ratio: 52 / 34; min-height: 260px; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; color: var(--ink); text-decoration: none; background: radial-gradient(70% 60% at 50% 50%, #2a0816 0%, #070304 72%); }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); background: rgba(14, 13, 11, 0.8); }
+  .top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); background: rgba(7, 3, 4, 0.75); }
   .top b { color: var(--ink); font-weight: 600; }
   .bot { position: absolute; left: 16px; right: 16px; bottom: 14px; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
-  .who { font-size: 12px; color: var(--yellow); font-weight: 700; }
+  .who { font-size: 12px; color: var(--hot); font-weight: 700; }
   .ttl { font-size: 24px; font-weight: 800; line-height: 1.1; }
-  .go { font-size: 14px; font-weight: 700; color: #0e0d0b; background: var(--amber); border-radius: 99px; padding: 8px 14px; white-space: nowrap; }
-  .vis:hover .go { background: var(--amber-2); }
+  .go { font-size: 14px; font-weight: 700; color: #fff; background: var(--grad); box-shadow: 0 6px 24px -8px rgba(251,4,110,.9); border-radius: 99px; padding: 8px 14px; white-space: nowrap; }
+  .vis:hover .go { filter: brightness(1.15); } .vis { transition: transform .5s var(--ease), box-shadow .5s; } .vis:hover { transform: translateY(-4px); box-shadow: 0 30px 80px -30px rgba(251,4,110,.8); }
   @media (max-width: 420px) { .top span:last-child { display: none; } .ttl { font-size: 18px; } .go { font-size: 12px; padding: 6px 10px; } .bot { left: 12px; right: 12px; } }
 </style>
 
@@ -57,20 +57,20 @@ const { bpm = 160, label = 'Seeing Sounds', detail = '160 BPM · C# minor' } = A
       x.globalAlpha = 1;
       const cx = W / 2, cy = H / 2 + 4, R = Math.min(W, H) * 0.2 * (1 + 0.06 * kick);
       const g = x.createRadialGradient(cx, cy, R * 0.3, cx, cy, R * 2.4);
-      g.addColorStop(0, `rgba(232,168,76,${0.18 + 0.22 * kick})`); g.addColorStop(1, 'rgba(232,168,76,0)');
+      g.addColorStop(0, `rgba(251,4,110,${0.2 + 0.25 * kick})`); g.addColorStop(1, 'rgba(251,4,110,0)');
       x.fillStyle = g; x.fillRect(0, 0, W, H);
       for (let i = 0; i < N; i++) {
         const a = (i / N) * Math.PI * 2 - Math.PI / 2;
         const band = (Math.sin(i * 0.9 + t * 2.1) + Math.sin(i * 0.37 - t * 3.3) + 2) / 4;
         const len = R * (0.12 + 0.55 * band * (0.55 + 0.45 * kick) + (bar === 0 && i % 9 === 0 ? 0.25 * kick : 0));
         const r0 = R * 1.08, r1 = r0 + len;
-        x.strokeStyle = i % 3 === 0 ? '#FB046E' : i % 3 === 1 ? '#FC0111' : '#e8a84c';
+        x.strokeStyle = i % 3 === 0 ? '#FB046E' : i % 3 === 1 ? '#FC0111' : '#ff8cc0';
         x.globalAlpha = 0.55 + 0.45 * band; x.lineWidth = Math.max(2, R * 0.045); x.lineCap = 'round';
         x.beginPath(); x.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); x.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); x.stroke();
       }
       x.globalAlpha = 1;
       x.save(); x.shadowColor = '#FB046E'; x.shadowBlur = 18 + 30 * kick;
-      x.fillStyle = '#16140f'; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill(); x.restore();
+      x.fillStyle = '#0a0406'; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill(); x.restore();
       if (mark.complete && mark.naturalWidth) {
         x.save(); x.beginPath(); x.arc(cx, cy, R * 0.96, 0, 7); x.clip(); x.drawImage(mark, cx - R, cy - R, R * 2, R * 2); x.restore();
       }

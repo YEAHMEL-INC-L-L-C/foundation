@@ -15,10 +15,10 @@ const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'n
     <div class="wrap split">
       <div>
         <p class="eyebrow">YeahMel presents</p>
-        <h1 class="display">Seeing Sounds</h1>
+        <h1 class="display hero-title"><span class="serif small">the art of</span> <span class="shine">Seeing Sounds</span></h1>
         <p class="lede">Hear the frame. See the sound. Live key, tempo, chords and visuals for independent artists. Free, in your browser and in your DAW.</p>
         <div class="btns">
-          <a class="btn primary" href={APP}>Launch Seeing Sounds</a>
+          <a class="btn primary" href={APP} data-burst>Launch Seeing Sounds</a>
           <a class="btn" href={PLUGIN}>Get the plug-in</a>
         </div>
         <p class="faint" style="margin-top:20px">YeahMel · Independent hip-hop artist, developer &amp; music producer</p>
@@ -27,6 +27,14 @@ const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'n
     </div>
   </section>
 
+  <div class="marquee" aria-hidden="true">
+    <div class="track">
+      {[0, 1].map(() => (
+        <span>YeahMel <b>✦</b> <em>Seeing Sounds</em> <b>✦</b> ZEAL <b>✦</b> <em>independent hip-hop</em> <b>✦</b> Cleveland <b>✦</b> <em>serve the minds of the hungry</em> <b>✦</b> </span>
+      ))}
+    </div>
+  </div>
+
   <section class="band alt">
     <div class="wrap split quote-row">
       <blockquote>
@@ -34,7 +42,7 @@ const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'n
       </blockquote>
       <div>
         <p class="eyebrow">The independent mission</p>
-        <h2 class="display">To serve the minds of the hungry, and preserve the integrity of the music.</h2>
+        <h2 class="display"><span class="serif">To serve the minds of the hungry,</span> <span class="hot">and preserve the integrity of the music.</span></h2>
         <div class="btns"><a class="btn" href="/portfolio">My story</a></div>
       </div>
     </div>
@@ -68,7 +76,7 @@ const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'n
 
   <section class="band alt">
     <div class="wrap">
-      <h2 class="display">The people around the music</h2>
+      <h2 class="display">The people <span class="serif hot">around</span> the music</h2>
       <div class="gallery">
         {COMMUNITY.map((p) => (
           <figure>
@@ -101,7 +109,7 @@ const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'n
     <div class="wrap split">
       <div>
         <p class="eyebrow">Work with me</p>
-        <h2 class="display">Beats, features, sessions and shows.</h2>
+        <h2 class="display">Beats, features, <span class="serif">sessions</span> and <span class="hot">shows.</span></h2>
         <p class="muted">Custom production, beat feedback, FL Studio help, creative direction, live performances and brand partnerships.</p>
         <div class="btns"><a class="btn primary" href="/work-with-me">See services</a><a class="btn" href="/beats">Beat store</a></div>
       </div>
@@ -116,18 +124,26 @@ const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'n
 
 <style>
   .hero { padding-top: clamp(40px, 6vw, 80px); }
+  .hero-title { font-size: clamp(48px, 7.6vw, 98px); }
+  .hero-title .small { display: block; font-size: 0.42em; color: var(--muted); margin-bottom: 0.08em; }
+  .marquee { overflow: hidden; border-block: 1px solid var(--line); background: rgba(251, 4, 110, 0.06); padding-block: 18px; }
+  .marquee .track { display: flex; width: max-content; animation: marquee 38s linear infinite; }
+  .marquee span { white-space: nowrap; font-stretch: 125%; font-weight: 900; font-size: clamp(22px, 3vw, 38px); letter-spacing: -0.01em; padding-right: 0.4em; }
+  .marquee em { font-family: 'DM Serif Display', Georgia, serif; font-weight: 400; font-stretch: 100%; color: var(--hot); }
+  .marquee b { color: var(--pink); font-weight: 400; padding-inline: 0.3em; }
+  @keyframes marquee { to { transform: translateX(-50%); } }
   .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
   @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
-  blockquote { margin: 0; font-size: clamp(19px, 2vw, 23px); line-height: 1.5; color: #e2d6bf; border-left: 3px solid var(--pink); padding-left: 22px; }
+  blockquote { margin: 0; font-size: clamp(19px, 2vw, 23px); line-height: 1.5; color: #e2d6bf; border-left: 3px solid; border-image: var(--grad) 1; padding-left: 22px; }
   .head-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
   .head-row h2 { margin: 0; }
   .release { text-decoration: none; display: flex; flex-direction: column; gap: 6px; }
-  .release:hover, .post:hover { border-color: var(--line-2); background: var(--card-2); }
-  .zeal { justify-content: flex-end; min-height: 280px; background: radial-gradient(90% 70% at 30% 20%, #3a0612 0%, #16140f 70%); }
+  
+  .zeal { justify-content: flex-end; min-height: 280px; background: radial-gradient(90% 70% at 30% 20%, rgba(252,1,17,0.45) 0%, rgba(22,12,16,0.8) 70%); }
   .zeal-word { font-family: 'Rubik Wet Paint', sans-serif; font-weight: 400; font-size: 64px; color: var(--red); letter-spacing: 0.02em; }
   .stream { list-style: none; padding: 0; margin: 24px 0 0; display: flex; flex-wrap: wrap; gap: 10px; }
   .stream a { display: inline-block; border: 1px solid var(--line-2); border-radius: 99px; padding: 8px 16px; text-decoration: none; color: var(--muted); font-size: 15px; }
-  .stream a:hover { color: var(--ink); background: var(--card-2); }
+  .stream a:hover { color: #fff; border-color: var(--pink); background: rgba(251,4,110,.15); }
   .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
   @media (max-width: 760px) { .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   figure { margin: 0; }

@@ -8,7 +8,7 @@ const mail = (s: string) => `mailto:${EMAIL}?subject=${encodeURIComponent(s)}`;
     <div class="wrap split">
       <div>
         <p class="eyebrow">Work with me</p>
-        <h1 class="display">Sessions, beats, features and shows.</h1>
+        <h1 class="display"><span class="serif">Sessions,</span> beats, features <span class="hot">and shows.</span></h1>
         <p class="lede">Tell me what you’re working on. I review every request before confirming times and final pricing.</p>
         <div class="btns"><a class="btn primary" href={mail('Working together')}>Email {EMAIL}</a></div>
       </div>
@@ -43,5 +43,5 @@ const mail = (s: string) => `mailto:${EMAIL}?subject=${encodeURIComponent(s)}`;
 <style>
   .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
   @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
-  table.list a { text-decoration: none; } table.list a:hover { color: var(--amber); }
+  table.list a { text-decoration: none; } table.list a:hover { color: var(--hot); }
 </style>

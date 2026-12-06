@@ -28,9 +28,9 @@ import { wix, APP, EMAIL } from '../data/site';
   </section>
 </Base>
 <style>
-  .zealhero { background: radial-gradient(70% 80% at 85% 30%, #3a0612 0%, transparent 60%), var(--bg); }
+  .zealhero { background: radial-gradient(70% 80% at 85% 30%, rgba(252,1,17,.35) 0%, transparent 60%); }
   .split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
   @media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } }
-  .zeal-word { font-family: 'Rubik Wet Paint', sans-serif; font-weight: 400; font-size: clamp(84px, 14vw, 170px); color: var(--red); line-height: 0.9; }
+  .zeal-word { font-family: 'Rubik Wet Paint', sans-serif; font-weight: 400; font-size: clamp(84px, 14vw, 170px); color: var(--red); line-height: 0.9; text-shadow: 0 0 40px rgba(252,1,17,.6); animation: pulse 1.6s ease-in-out infinite; } @keyframes pulse { 50% { text-shadow: 0 0 80px rgba(251,4,110,.9); transform: scale(1.015); } }
   .art { border-radius: 18px; width: 100%; }
 </style>

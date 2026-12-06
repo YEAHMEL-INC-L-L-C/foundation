@@ -8,7 +8,7 @@ const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'n
   <section class="band">
     <div class="wrap">
       <p class="eyebrow">Blog</p>
-      <h1 class="display">Independent hip-hop, from the inside</h1>
+      <h1 class="display">Independent hip-hop, <span class="serif hot">from the inside</span></h1>
       <div class="list">
         {posts.map((p) => (
           <a class="row" href={`/blog/${p.id}`}>
@@ -26,8 +26,9 @@ const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'n
 </Base>
 <style>
   .list { display: grid; gap: 14px; margin-top: 32px; }
-  .row { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: center; text-decoration: none; border: 1px solid var(--line); border-radius: 18px; padding: 14px; background: var(--card); }
-  .row:hover { background: var(--card-2); }
+  .row { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: center; text-decoration: none; border: 1px solid var(--line); border-radius: 20px; padding: 14px; background: var(--card); backdrop-filter: blur(14px); transition: transform .4s var(--ease), border-color .4s, box-shadow .4s; }
+  .row:hover { transform: translateX(8px); border-color: var(--line-2); box-shadow: 0 20px 60px -30px rgba(251,4,110,.7); }
+  .row img { transition: transform .6s var(--ease); } .row:hover img { transform: scale(1.05); }
   .row img { border-radius: 12px; aspect-ratio: 8 / 5; object-fit: cover; width: 100%; }
   .row h2 { font-size: 22px; margin: 6px 0 8px; }
   .row p { margin: 0; font-size: 15px; }
