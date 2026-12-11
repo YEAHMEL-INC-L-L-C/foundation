@@ -42,6 +42,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      # The Sampler's own tests on a Mac, where its file window code is
+      # compiled in (Linux has none). Includes the regression tests for the
+      # 0.3.0 crash: the file window must not open inside a frame.
+      - run: cargo test --release -p seeing_sounds_sampler
       # One build for Apple silicon and Intel Macs, bundled as CLAP and VST3.
       - run: cargo xtask bundle-universal -p seeing_sounds_plugin -p seeing_sounds_sampler --release
       # Ad-hoc signatures (not notarized): enough for Apple silicon to load them

@@ -1,6 +1,6 @@
 [package]
 name = "seeing_sounds_core"
-version = "0.3.0"
+version = "0.3.1"
 description = "Seeing Sounds analysis shared by the plug-ins: tempo, key, chords and onsets"
 authors = ["YEAHMEL INC LLC"]
 license = "AGPL-3.0-or-later"

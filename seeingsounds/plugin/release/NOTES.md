@@ -1,5 +1,7 @@
 **Seeing Sounds plug-in, public beta.** Free, and free software (GNU AGPL v3 or later).
 
+**0.3.1 fixes a crash in the Sampler:** clicking **Load samples…** (or **Open pack…** or **Background art…**) closed FL Studio on Mac. The file window now opens only after the Sampler has finished drawing its window. Windows builds had the same flaw and get the same fix. Nothing else changed.
+
 Put it on your master in FL Studio (or any DAW that loads VST3 or CLAP) and it shows, live:
 
 - the **key** and **tempo** of what's playing, and when the beat is in half or double time against your session;
