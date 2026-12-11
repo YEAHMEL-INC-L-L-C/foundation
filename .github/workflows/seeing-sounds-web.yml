@@ -71,6 +71,12 @@ jobs:
             sleep $((attempt * 60))
           done
           exit 1
+      - name: Send all traffic to the new version
+        # A deploy only takes traffic while the service follows its latest
+        # version. On Dec 11 2026 it was pinned to an older one, so a deploy
+        # went up serving 0%. Point it back at the latest every time, so the
+        # check below tests what was just deployed.
+        run: gcloud run services update-traffic seeing-sounds --to-latest --project "${{ vars.GCP_PROJECT }}" --region us-central1 --quiet
       - name: Check the live app
         run: |
           for path in / /api/health /api/store/status /zeal/; do
