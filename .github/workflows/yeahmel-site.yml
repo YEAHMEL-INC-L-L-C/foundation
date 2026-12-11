@@ -53,11 +53,15 @@ jobs:
           service_account: ${{ vars.GCP_DEPLOY_SA }}
       - uses: google-github-actions/setup-gcloud@v3
       - name: Deploy to Cloud Run
+        # --max caps the whole service and --max-instances each revision. Cloud
+        # Run checks the service cap against the region's CPU and memory quota
+        # (20 vCPU, 40 GiB). Unset, it was checked as 20 instances and refused
+        # (Dec 11 2026), so set both.
         # gcloud polls Cloud Build while it waits, and that polling can hit
         # Cloud Build's per-minute read quota (HTTP 429). Wait and try again.
         run: |
           for attempt in 1 2 3; do
-            gcloud run deploy yeahmel-site --source . --project "${{ vars.GCP_PROJECT }}" --region us-central1 --allow-unauthenticated --memory 256Mi --cpu 1 --concurrency 80 --min-instances 0 --max-instances 3 --quiet && exit 0
+            gcloud run deploy yeahmel-site --source . --project "${{ vars.GCP_PROJECT }}" --region us-central1 --allow-unauthenticated --memory 256Mi --cpu 1 --concurrency 80 --min-instances 0 --max-instances 3 --max 3 --quiet && exit 0
             echo "::warning::Deploy attempt $attempt failed; retrying in $((attempt * 60))s."
             sleep $((attempt * 60))
           done
