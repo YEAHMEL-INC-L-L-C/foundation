@@ -33,14 +33,14 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y libx11-xcb-dev libxcb-dri2-0-dev libgl1-mesa-dev libxcursor-dev
       - run: cargo test --release --workspace
 
   macos:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
       # One build for Apple silicon and Intel Macs, bundled as CLAP and VST3.
       - run: cargo xtask bundle-universal -p seeing_sounds_plugin -p seeing_sounds_sampler --release
@@ -57,7 +57,7 @@ jobs:
           cp -R "target/bundled/Seeing Sounds Sampler.clap" "target/bundled/Seeing Sounds Sampler.vst3" "target/pkg/Seeing Sounds/"
           cp release/INSTALL-macOS.txt "target/pkg/Seeing Sounds/INSTALL.txt"
           cd target/pkg && ditto -c -k --keepParent "Seeing Sounds" Seeing-Sounds-macOS.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Seeing Sounds macOS
           path: seeingsounds/plugin/target/pkg/Seeing-Sounds-macOS.zip
@@ -65,7 +65,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: cargo xtask bundle -p seeing_sounds_plugin -p seeing_sounds_sampler --release
       - shell: pwsh
         run: |
@@ -76,7 +76,7 @@ jobs:
           }
           Copy-Item release/INSTALL-Windows.txt "target/pkg/Seeing Sounds/INSTALL.txt"
           Compress-Archive -Path "target/pkg/Seeing Sounds" -DestinationPath target/pkg/Seeing-Sounds-Windows.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Seeing Sounds Windows
           path: seeingsounds/plugin/target/pkg/Seeing-Sounds-Windows.zip
@@ -88,8 +88,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true

@@ -39,12 +39,12 @@ jobs:
       run:
         working-directory: seeingsounds
     steps:
-      - uses: actions/checkout@v4
-      - uses: google-github-actions/auth@v2
+      - uses: actions/checkout@v7
+      - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SA }}
-      - uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@v3
       - name: Add the ZEAL files from the private bucket
         run: |
           bucket="gs://${{ vars.GCP_PROJECT }}-media"
