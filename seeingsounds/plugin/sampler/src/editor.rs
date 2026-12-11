@@ -11,6 +11,8 @@
 use crate::chop::{self, Tags, GAPS_S};
 use crate::engine::{PadParam, PadSettings, PlayMode, SampleData, FIRST_PAD_NOTE, KEYS_ROOT, MACROS, PADS};
 use crate::kit::{self, KitSpec, MacroSpec};
+pub use crate::picker::Pick;
+use crate::picker::{Asked, Picker, Request};
 use crate::skin::{self, Layout, Palette, Rgb, Skin, STAGE_H, STAGE_W};
 use crate::{SamplerParams, Shared, UiNote};
 use nih_plug::prelude::{Editor, ParamSetter};
@@ -46,14 +48,6 @@ pub enum EditTab {
     Macros,
 }
 
-/// What a typed path is for (Linux has no file dialog here).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Pick {
-    Samples,
-    Pack,
-    Art,
-}
-
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Drag {
     Pad(usize, [f32; 2], Vec2),
@@ -73,6 +67,8 @@ pub struct UiState {
     status: Option<(String, bool)>,
     /// A typed-path prompt: what for, the text, and whether it has had focus.
     prompt: Option<(Pick, String, bool)>,
+    /// The system's file window, opened after the frame (see `picker`).
+    picker: Picker,
     logo: Option<TextureHandle>,
     art: Option<(String, Option<TextureHandle>)>,
     applied: Option<Palette>,
@@ -98,6 +94,7 @@ impl Default for UiState {
             confirm_new: false,
             status: None,
             prompt: None,
+            picker: Picker::default(),
             logo: None,
             art: None,
             applied: None,
@@ -315,6 +312,11 @@ fn frame(ui: &mut egui::Ui, shared: &Shared, ctl: &Ctl, s: &mut UiState) {
         s.applied = Some(k.skin.palette.clone());
     }
     s.selected = s.selected.min(PADS - 1);
+    match s.picker.take() {
+        Some((what, Ok(paths))) if !paths.is_empty() => picked(what, paths, &mut k, shared, ctl, s),
+        Some((_, Err(e))) => s.say(e, true),
+        _ => {}
+    }
     body(ui, &mut k, shared, ctl, s);
     if k != before {
         let audio_changed = k.pads != before.pads || k.sources.iter().map(|x| &x.path).ne(before.sources.iter().map(|x| &x.path))
@@ -333,7 +335,7 @@ fn body(ui: &mut egui::Ui, k: &mut KitSpec, shared: &Shared, ctl: &Ctl, s: &mut 
     background(ui.painter(), full, &pal);
 
     let top = Rect::from_min_size(full.min + Vec2::new(GAP, 0.0), Vec2::new(full.width() - 2.0 * GAP, TOP_H));
-    top_bar(ui, top, k, shared, ctl, s);
+    top_bar(ui, top, k, ctl, s);
     let mut y = top.bottom();
     if s.prompt.is_some() {
         let r = Rect::from_min_size(Pos2::new(full.left() + GAP, y), Vec2::new(full.width() - 2.0 * GAP, 30.0));
@@ -353,7 +355,7 @@ fn body(ui: &mut egui::Ui, k: &mut KitSpec, shared: &Shared, ctl: &Ctl, s: &mut 
     pui.set_clip_rect(inner);
     egui::ScrollArea::vertical().id_salt("side").auto_shrink([false, false]).show(&mut pui, |ui| {
         if s.edit {
-            edit_panel(ui, k, shared, ctl, s);
+            edit_panel(ui, k, ctl, s);
         } else {
             pad_panel(ui, k, shared, s);
         }
@@ -396,7 +398,7 @@ fn card(p: &egui::Painter, r: Rect, pal: &Palette) {
     p.rect_stroke(r, 12.0, Stroke::new(1.0_f32, c(pal.edge)), StrokeKind::Inside);
 }
 
-fn top_bar(ui: &mut egui::Ui, r: Rect, k: &mut KitSpec, shared: &Shared, ctl: &Ctl, s: &mut UiState) {
+fn top_bar(ui: &mut egui::Ui, r: Rect, k: &mut KitSpec, ctl: &Ctl, s: &mut UiState) {
     let pal = k.skin.palette.clone();
     let p = ui.painter().clone();
     let mut x = r.left();
@@ -436,7 +438,7 @@ fn top_bar(ui: &mut egui::Ui, r: Rect, k: &mut KitSpec, shared: &Shared, ctl: &C
         ui.set_min_width(190.0);
         if ui.button("Open pack…").clicked() {
             ui.close_menu();
-            pick(Pick::Pack, k, shared, ctl, s);
+            pick(Pick::Pack, s);
         }
         if ui.button("Save pack").on_hover_text("Saves the samples the pads use, their slices and settings, the macros and the look as one zip in Music/Seeing Sounds/Packs.").clicked() {
             ui.close_menu();
@@ -468,34 +470,24 @@ fn top_bar(ui: &mut egui::Ui, r: Rect, k: &mut KitSpec, shared: &Shared, ctl: &C
         .on_hover_text(format!("WAV files onto pad {} and the pads after it, one file per pad.", s.selected + 1))
         .clicked()
     {
-        pick(Pick::Samples, k, shared, ctl, s);
+        pick(Pick::Samples, s);
     }
 }
 
-/// Asks for a file: the system dialog on macOS and Windows, a typed path elsewhere.
-fn pick(what: Pick, k: &mut KitSpec, shared: &Shared, ctl: &Ctl, s: &mut UiState) {
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
-    {
-        let dlg = rfd::FileDialog::new();
-        let paths: Vec<PathBuf> = match what {
-            Pick::Samples => dlg.set_title("Load samples").add_filter("WAV audio", &["wav", "wave"]).pick_files().unwrap_or_default(),
-            Pick::Pack => {
-                let dlg = match kit::packs_dir().filter(|d| d.is_dir()) {
-                    Some(d) => dlg.set_directory(d),
-                    None => dlg,
-                };
-                dlg.set_title("Open a Seeing Sounds pack").add_filter("Seeing Sounds pack", &["zip"]).pick_file().into_iter().collect()
-            }
-            Pick::Art => dlg.set_title("Background art").add_filter("PNG image", &["png"]).pick_file().into_iter().collect(),
-        };
-        if !paths.is_empty() {
-            picked(what, paths, k, shared, ctl, s);
-        }
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    {
-        let _ = (k, shared, ctl);
-        s.prompt = Some((what, String::new(), false));
+/// Asks for a file: the system dialog on macOS and Windows, a typed path
+/// elsewhere. The dialog never opens inside this frame (that crashed FL
+/// Studio on Mac): it opens once the frame is drawn, and `frame` acts on the
+/// files chosen.
+fn pick(what: Pick, s: &mut UiState) {
+    let dir = match what {
+        Pick::Pack => kit::packs_dir().filter(|d| d.is_dir()),
+        Pick::Samples | Pick::Art => None,
+    };
+    match s.picker.request(Request { what, dir }) {
+        Asked::Opening => {}
+        Asked::AlreadyOpen => s.say("A file window is already open: choose there or cancel it first.", false),
+        Asked::NoDialog => s.prompt = Some((what, String::new(), false)),
+        Asked::Failed => s.say("The file window couldn't open. Try again.", true),
     }
 }
 
@@ -1183,19 +1175,19 @@ fn pad_panel(ui: &mut egui::Ui, k: &mut KitSpec, shared: &Shared, s: &mut UiStat
     }
 }
 
-fn edit_panel(ui: &mut egui::Ui, k: &mut KitSpec, shared: &Shared, ctl: &Ctl, s: &mut UiState) {
+fn edit_panel(ui: &mut egui::Ui, k: &mut KitSpec, ctl: &Ctl, s: &mut UiState) {
     ui.horizontal(|ui| {
         ui.selectable_value(&mut s.tab, EditTab::Look, "Look");
         ui.selectable_value(&mut s.tab, EditTab::Macros, "Macros");
     });
     ui.separator();
     match s.tab {
-        EditTab::Look => look_panel(ui, k, shared, ctl, s),
+        EditTab::Look => look_panel(ui, k, s),
         EditTab::Macros => macro_panel(ui, k, ctl, s),
     }
 }
 
-fn look_panel(ui: &mut egui::Ui, k: &mut KitSpec, shared: &Shared, ctl: &Ctl, s: &mut UiState) {
+fn look_panel(ui: &mut egui::Ui, k: &mut KitSpec, s: &mut UiState) {
     let muted = c(k.skin.palette.muted);
     ui.label(RichText::new("Drag pads and knobs on the stage to move them. Save pack keeps the layout and look with the sounds.").size(11.0).color(muted));
     egui::Grid::new("pack").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
@@ -1255,7 +1247,7 @@ fn look_panel(ui: &mut egui::Ui, k: &mut KitSpec, shared: &Shared, ctl: &Ctl, s:
     ui.label(RichText::new("ART AND SHAPE").size(11.0).color(muted));
     ui.horizontal(|ui| {
         if ui.button("Background art…").on_hover_text("A PNG behind the stage, cropped to fill it. Your own artwork only.").clicked() {
-            pick(Pick::Art, k, shared, ctl, s);
+            pick(Pick::Art, s);
         }
         if k.skin.art.is_some() && ui.button("Remove").clicked() {
             k.skin.art = None;
@@ -1477,5 +1469,126 @@ mod tests {
             assert_eq!(img.pixels[0].r(), 200);
         }
         assert!(decode_png(b"nope").is_none());
+    }
+
+    /// Drives the real window headless: clicks each button that asks for a
+    /// file, the way a user would, and checks that no file window opens
+    /// inside a frame (what crashed FL Studio on Mac in 0.3.0), only once the
+    /// frame is done, and that chosen samples land on the pads.
+    mod file_windows {
+        use super::*;
+        use crate::audio_file::write_wav;
+        use crate::picker::tests::{in_frame, reset, run_loop, IN_FRAME, LATER, QUEUE, SHOWN};
+        use egui::epaint::ClippedShape;
+        use egui::{Event, PointerButton, RawInput, Shape};
+
+        struct Window {
+            ctx: egui::Context,
+            params: Arc<SamplerParams>,
+            shared: Arc<Shared>,
+            s: UiState,
+            events: Vec<Event>,
+            shapes: Vec<ClippedShape>,
+        }
+
+        impl Window {
+            fn new() -> Self {
+                let (params, shared) = crate::Sampler::default().parts();
+                let mut s = UiState { picker: Picker::new(Some(LATER)), ..UiState::default() };
+                let ctx = egui::Context::default();
+                setup(&ctx, &mut s);
+                let mut w = Self { ctx, params, shared, s, events: vec![], shapes: vec![] };
+                w.frame();
+                w
+            }
+
+            /// One frame, inside baseview's borrow as in the plug-in.
+            fn frame(&mut self) {
+                let input = RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1000.0, 1600.0))),
+                    events: std::mem::take(&mut self.events),
+                    ..RawInput::default()
+                };
+                let (ctx, params, shared, s) = (&self.ctx, &self.params, &self.shared, &mut self.s);
+                let out = in_frame(|| ctx.run(input, |ctx| draw(ctx, params, shared, None, s, None)));
+                self.shapes = out.shapes;
+            }
+
+            /// Where a label was drawn last frame.
+            fn find(&self, label: &str) -> Option<Rect> {
+                fn walk(shape: &Shape, label: &str) -> Option<Rect> {
+                    match shape {
+                        Shape::Text(t) if t.galley.text() == label => Some(t.galley.rect.translate(t.pos.to_vec2())),
+                        Shape::Vec(v) => v.iter().find_map(|x| walk(x, label)),
+                        _ => None,
+                    }
+                }
+                self.shapes.iter().find_map(|c| walk(&c.shape, label))
+            }
+
+            fn click(&mut self, label: &str) {
+                let at = self.find(label).unwrap_or_else(|| panic!("\"{label}\" isn't on screen")).center();
+                let press = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+                self.events.extend([Event::PointerMoved(at), press(true)]);
+                self.frame();
+                self.events.push(press(false));
+                self.frame();
+                // What the click opened (a menu, say) is drawn on the next one.
+                self.frame();
+            }
+        }
+
+        fn shown() -> (usize, usize) {
+            (SHOWN.with(|n| n.get()), IN_FRAME.with(|n| n.get()))
+        }
+
+        fn queued() -> usize {
+            QUEUE.with(|q| q.borrow().len())
+        }
+
+        #[test]
+        fn load_samples_opens_after_the_frame_and_fills_pads() {
+            let dir = std::env::temp_dir().join(format!("ss-sampler-pick-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let files: Vec<PathBuf> = ["kick", "snare"].iter().map(|n| dir.join(format!("{n}.wav"))).collect();
+            for f in &files {
+                write_wav(f, 44100, &[vec![0.25; 4410]]).unwrap();
+            }
+            reset(files.clone());
+            let mut w = Window::new();
+            w.click("Load samples…");
+            assert_eq!(queued(), 1, "the click asks for a file window");
+            assert_eq!(shown(), (0, 0), "and none opens inside the frame");
+            w.click("Load samples…");
+            assert_eq!(queued(), 1, "a second click doesn't ask again");
+            run_loop();
+            assert_eq!(shown(), (1, 0), "it opens after the frame, with nothing borrowed");
+            w.frame();
+            let k = w.shared.kit.lock().unwrap().clone();
+            let on = |pad: usize| k.pads[pad].source.and_then(|i| k.sources.get(i)).map(|x| PathBuf::from(&x.path));
+            assert_eq!((on(0), on(1)), (Some(files[0].clone()), Some(files[1].clone())));
+            assert!(w.s.prompt.is_none());
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        #[test]
+        fn open_pack_and_background_art_wait_for_the_frame_too() {
+            reset(vec![]);
+            let mut w = Window::new();
+            w.click("Kit");
+            w.click("Open pack…");
+            assert_eq!((queued(), shown()), (1, (0, 0)));
+            run_loop();
+            assert_eq!(shown(), (1, 0));
+            w.frame();
+
+            w.click("Edit");
+            w.click("Background art…");
+            assert_eq!((queued(), shown()), (1, (1, 0)));
+            run_loop();
+            assert_eq!(shown(), (2, 0));
+            w.frame();
+            assert!(w.shared.kit.lock().unwrap().skin.art.is_none(), "cancelled: nothing changes");
+        }
     }
 }

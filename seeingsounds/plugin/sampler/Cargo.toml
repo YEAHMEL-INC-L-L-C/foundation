@@ -1,6 +1,6 @@
 [package]
 name = "seeing_sounds_sampler"
-version = "0.1.0"
+version = "0.1.1"
 description = "Seeing Sounds Sampler: 16 pads and keys, chopped on the beat's own onsets, with packs you can build and share"
 authors = ["YEAHMEL INC LLC"]
 license = "AGPL-3.0-or-later"
@@ -35,6 +35,11 @@ zip = { version = "4.2", default-features = false, features = ["deflate-flate2"]
 # (used for tests) type a path instead.
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 rfd = { version = "0.15", default-features = false }
+
+# Opens the file dialog on the main thread after the frame (src/picker.rs).
+# Already in the build through rfd.
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = "0.3"
 
 [dev-dependencies]
 eframe = { version = "0.31.1", default-features = false, features = ["glow", "default_fonts", "x11"] }

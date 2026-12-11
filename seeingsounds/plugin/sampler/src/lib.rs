@@ -15,6 +15,7 @@ pub mod chop;
 pub mod editor;
 pub mod engine;
 pub mod kit;
+pub mod picker;
 pub mod skin;
 
 use engine::{route, Engine, Garbage, Kit, NoteId, SampleData, MACROS, MAX_BLOCK, PADS, UI_CHANNEL};

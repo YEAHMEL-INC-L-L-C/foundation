@@ -3235,14 +3235,14 @@ dependencies = [
 
 [[package]]
 name = "seeing_sounds_core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rustfft",
 ]
 
 [[package]]
 name = "seeing_sounds_plugin"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "eframe",
  "hound",
@@ -3258,8 +3258,9 @@ dependencies = [
 
 [[package]]
 name = "seeing_sounds_sampler"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
+ "dispatch2",
  "eframe",
  "hound",
  "nih_plug",
