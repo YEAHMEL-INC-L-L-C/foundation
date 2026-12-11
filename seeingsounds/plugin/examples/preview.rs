@@ -2,10 +2,14 @@
 //! check the design:
 //!
 //!     cargo run --example preview
+//!
+//! SS_PREVIEW_LOCK=11 locks a key (tonic + 12 for minor; 11 = B major),
+//! SS_PREVIEW_SELECT=9-12 selects bars, SS_PREVIEW_PICK=6 opens bar 6's chord
+//! picker, SS_PREVIEW_SIZE=720x640 sets the window size.
 
 use eframe::egui;
 use seeing_sounds_plugin::analysis::Chord;
-use seeing_sounds_plugin::editor::{draw, setup, Tab, UiState};
+use seeing_sounds_plugin::editor::{draw, setup, Tab, UiState, DEFAULT_SIZE};
 use seeing_sounds_plugin::recorder::Take;
 use seeing_sounds_plugin::live::Readings;
 use std::sync::atomic::Ordering;
@@ -13,20 +17,42 @@ use std::sync::atomic::Ordering;
 fn main() -> eframe::Result {
     let zoom: f32 = std::env::var("SS_PREVIEW_SCALE").ok().and_then(|z| z.parse().ok()).unwrap_or(1.0);
     let r = Readings::new();
-    r.key.store(1 + 12, Ordering::Relaxed); // C# minor
-    r.key_confidence.store(0.83, Ordering::Relaxed);
-    r.runner_up.store(4, Ordering::Relaxed); // E major
-    r.bpm.store(160.05, Ordering::Relaxed);
-    r.host_bpm.store(160.0, Ordering::Relaxed);
+    // A close call between two keys, like a real reading of a 140 BPM beat:
+    // D# minor at 0.73 with B major at 0.66.
+    r.key.store(3 + 12, Ordering::Relaxed);
+    r.key_confidence.store(0.73, Ordering::Relaxed);
+    r.runner_up.store(11, Ordering::Relaxed);
+    r.runner_up_confidence.store(0.66, Ordering::Relaxed);
+    r.bpm.store(140.02, Ordering::Relaxed);
+    r.host_bpm.store(140.0, Ordering::Relaxed);
     r.host_playing.store(true, Ordering::Relaxed);
-    r.chord.store(Chord { root: 1, quality: 1 }.pack(), Ordering::Relaxed);
+    r.chord.store(Chord { root: 11, quality: 0 }.pack(), Ordering::Relaxed);
     r.level.store(0.4, Ordering::Relaxed);
-    r.set_pos(Some(7.0 * 4.0 + 1.5));
-    let prog = [(1, 1), (1, 1), (9, 0), (11, 0), (1, 1), (6, 6), (9, 4), (8, 1)];
+    // i  VI  III  VII, twice, then a bar with a second reading under it.
+    let prog = [(3, 1), (11, 0), (6, 0), (1, 0), (3, 1), (11, 0), (6, 4), (1, 0), (3, 6), (11, 5), (6, 0), (1, 0)];
     for (bar, (root, quality)) in prog.into_iter().enumerate() {
-        r.add_to_bar(bar as i64, Some(Chord { root, quality }), Some(0.2 + 0.1 * bar as f64));
+        r.add_to_bar(bar as i64, Some(Chord { root, quality }), Some(0.2 + 0.05 * bar as f64));
+    }
+    r.add_to_bar(5, Some(Chord { root: 8, quality: 1 }), None);
+    r.add_to_bar(5, Some(Chord { root: 11, quality: 0 }), None);
+    r.set_bar_chord(10, Some(Some(Chord { root: 6, quality: 4 })));
+    if let Some(k) = std::env::var("SS_PREVIEW_LOCK").ok().and_then(|v| v.parse().ok()) {
+        r.key_lock.store(k, Ordering::Relaxed);
     }
     let mut s = UiState::default();
+    let select = std::env::var("SS_PREVIEW_SELECT").ok().and_then(|v| {
+        let (a, b) = v.split_once('-')?;
+        Some((a.parse::<i64>().ok()? - 1, b.parse::<i64>().ok()? - 1))
+    });
+    let pick = std::env::var("SS_PREVIEW_PICK").ok().and_then(|v| v.parse::<i64>().ok()).map(|b| b - 1);
+    s.preview_strip(select, pick);
+    let (w, h) = std::env::var("SS_PREVIEW_SIZE")
+        .ok()
+        .and_then(|v| {
+            let (w, h) = v.split_once('x')?;
+            Some((w.parse::<f32>().ok()?, h.parse::<f32>().ok()?))
+        })
+        .unwrap_or((DEFAULT_SIZE.0 as f32, DEFAULT_SIZE.1 as f32));
     // SS_PREVIEW_TAB=feedback opens the feedback tab with a take ready;
     // =result also fills in sample feedback.
     let tab = std::env::var("SS_PREVIEW_TAB").unwrap_or_default();
@@ -39,7 +65,7 @@ fn main() -> eframe::Result {
     eframe::run_simple_native(
         "Seeing Sounds preview",
         eframe::NativeOptions {
-            viewport: egui::ViewportBuilder::default().with_inner_size([480.0 * zoom, 520.0 * zoom]),
+            viewport: egui::ViewportBuilder::default().with_inner_size([w * zoom, h * zoom]),
             ..Default::default()
         },
         move |ctx, _| {
@@ -52,15 +78,15 @@ fn main() -> eframe::Result {
             // A moving, music-like spectrum: a strong low end, a bump in the mids,
             // and highs that flicker.
             let t = ctx.input(|i| i.time) as f32;
-            // The playhead loops through bar 8 at 160 BPM.
-            r.set_pos(Some(28.0 + (t as f64 * 160.0 / 60.0) % 4.0));
+            // The playhead loops through bar 12 at 140 BPM.
+            r.set_pos(Some(44.0 + (t as f64 * 140.0 / 60.0) % 4.0));
             for (b, a) in r.spectrum.iter().enumerate() {
                 let x = b as f32 / 31.0;
                 let shape = 0.85 * (-x * 2.2).exp() + 0.35 * (-((x - 0.55) / 0.18).powi(2)).exp() + 0.2;
                 let wob = 0.18 * ((t * 3.1 + b as f32 * 0.7).sin() + (t * 7.3 + b as f32 * 1.9).sin() * 0.5);
                 a.store((shape + wob).clamp(0.0, 1.0), Ordering::Relaxed);
             }
-            draw(ctx, &r, &mut s);
+            draw(ctx, &r, &mut s, None);
         },
     )
 }
