@@ -34,29 +34,55 @@ pub const BANDS: usize = 32;
 /// The visualizer updates about this often.
 const SPECTRUM_SECONDS: f64 = 0.03;
 
-/// One bar of the map: votes for each chord heard in it, and its loudness.
+/// One bar of the map: votes for each chord heard in it, its loudness, and the
+/// chord the artist set for it, if any.
 #[derive(Clone)]
 pub struct Bar {
     votes: [f32; N_CHORDS],
     energy: f64,
     energy_n: u32,
+    /// The artist's correction: Some(None) is a rest, Some(Some(c)) a chord.
+    /// It wins over the votes, which keep being counted underneath.
+    fixed: Option<Option<Chord>>,
 }
 
 impl Default for Bar {
     fn default() -> Self {
-        Self { votes: [0.0; N_CHORDS], energy: 0.0, energy_n: 0 }
+        Self { votes: [0.0; N_CHORDS], energy: 0.0, energy_n: 0, fixed: None }
     }
 }
 
 impl Bar {
-    /// The chord heard most in this bar.
+    /// The chord for this bar: the artist's, else the one heard most.
     pub fn chord(&self) -> Option<Chord> {
+        match self.fixed {
+            Some(f) => f,
+            None => self.heard(),
+        }
+    }
+    /// The chord heard most in this bar, whatever the artist set.
+    pub fn heard(&self) -> Option<Chord> {
         let (i, v) = self.votes.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1))?;
         if *v > 0.0 {
             Chord::unpack(i as i32)
         } else {
             None
         }
+    }
+    /// Up to `n` chords heard in this bar, most heard first, with their share
+    /// of the bar's readings (0..1).
+    pub fn candidates(&self, n: usize) -> Vec<(Chord, f32)> {
+        let total: f32 = self.votes.iter().sum();
+        if total <= 0.0 {
+            return vec![];
+        }
+        let mut v: Vec<(usize, f32)> = self.votes.iter().copied().enumerate().filter(|(_, x)| *x > 0.0).collect();
+        v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        v.into_iter().take(n).filter_map(|(i, x)| Chord::unpack(i as i32).map(|c| (c, x / total))).collect()
+    }
+    /// Whether the artist set this bar's chord.
+    pub fn edited(&self) -> bool {
+        self.fixed.is_some()
     }
     /// Mean RMS level heard in this bar.
     pub fn energy(&self) -> f64 {
@@ -68,6 +94,19 @@ impl Bar {
     }
 }
 
+/// A bar as the GUI and the MIDI export see it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BarInfo {
+    /// 0 = the host's bar 1.
+    pub index: i64,
+    /// The artist's chord if set, else the one heard most.
+    pub chord: Option<Chord>,
+    pub energy: f64,
+    /// The chord heard most, kept for showing next to a correction.
+    pub heard: Option<Chord>,
+    pub edited: bool,
+}
+
 /// What the GUI shows. Written by the audio thread (transport, level) and the
 /// analysis thread (tempo, key, chord, bars); read by the GUI.
 #[derive(Default)]
@@ -77,6 +116,11 @@ pub struct Readings {
     pub key: AtomicI32,
     pub key_confidence: AtomicF32,
     pub runner_up: AtomicI32,
+    pub runner_up_confidence: AtomicF32,
+    /// The key the artist chose (packed like `key`), or -1 to follow the
+    /// reading. Shared with the plug-in's saved state, so it's kept with the
+    /// project; playback restarts don't touch it.
+    pub key_lock: Arc<AtomicI32>,
     /// The chord now (`Chord::pack`), -1 for none.
     pub chord: AtomicI32,
     /// Seconds of audio in the current window.
@@ -113,6 +157,7 @@ impl Readings {
         let r = Self::default();
         r.key.store(-1, Ordering::Relaxed);
         r.runner_up.store(-1, Ordering::Relaxed);
+        r.key_lock.store(-1, Ordering::Relaxed);
         r.chord.store(-1, Ordering::Relaxed);
         r.beats_per_bar.store(4, Ordering::Relaxed);
         r
@@ -148,11 +193,48 @@ impl Readings {
         }
     }
 
-    /// The bar map as (bar index, chord, energy), oldest first.
-    pub fn bar_list(&self) -> Vec<(i64, Option<Chord>, f64)> {
+    /// The bar map, oldest first.
+    pub fn bar_list(&self) -> Vec<BarInfo> {
         match self.bars.lock() {
-            Ok(b) => b.iter().map(|(i, bar)| (*i, bar.chord(), bar.energy())).collect(),
+            Ok(b) => b
+                .iter()
+                .map(|(i, bar)| BarInfo { index: *i, chord: bar.chord(), energy: bar.energy(), heard: bar.heard(), edited: bar.edited() })
+                .collect(),
             Err(_) => vec![],
+        }
+    }
+
+    /// The chords heard in one bar, most heard first, with their share.
+    pub fn bar_candidates(&self, bar: i64, n: usize) -> Vec<(Chord, f32)> {
+        self.bars.lock().ok().and_then(|b| b.get(&bar).map(|b| b.candidates(n))).unwrap_or_default()
+    }
+
+    /// Sets a bar's chord by hand: `Some(Some(c))` a chord, `Some(None)` a
+    /// rest, `None` back to what was heard. Works on bars nothing was heard in.
+    pub fn set_bar_chord(&self, bar: i64, fixed: Option<Option<Chord>>) {
+        if let Ok(mut bars) = self.bars.lock() {
+            match fixed {
+                Some(_) => bars.entry(bar).or_default().fixed = fixed,
+                None => {
+                    if let Some(b) = bars.get_mut(&bar) {
+                        b.fixed = None;
+                    }
+                }
+            }
+            while bars.len() > MAX_BARS {
+                let first = *bars.keys().next().unwrap();
+                bars.remove(&first);
+            }
+        }
+    }
+
+    /// The key to show and export: the artist's lock, else the reading.
+    pub fn chosen_key(&self) -> i32 {
+        let lock = self.key_lock.load(Ordering::Relaxed);
+        if (0..24).contains(&lock) {
+            lock
+        } else {
+            self.key.load(Ordering::Relaxed)
         }
     }
 }
@@ -294,6 +376,7 @@ fn run(mut rx: Consumer<f32>, sr: f64, out: Arc<Readings>, stop: Arc<AtomicBool>
                         out.key_confidence.store(k.confidence as f32, Ordering::Relaxed);
                         let (t, m) = k.runner_up;
                         out.runner_up.store(t as i32 + if m { 12 } else { 0 }, Ordering::Relaxed);
+                        out.runner_up_confidence.store(k.runner_up_confidence as f32, Ordering::Relaxed);
                     }
                     None => out.key.store(-1, Ordering::Relaxed),
                 }
@@ -358,9 +441,9 @@ mod tests {
         assert_eq!(chord_label(r.chord.load(Ordering::Relaxed)).as_deref(), Some("Am"));
         // 10 s at 88 BPM is 3.7 bars of 4/4: bars 0-3 are mapped, all Am.
         let bars = r.bar_list();
-        assert!(bars.iter().all(|(i, _, _)| (0..=3).contains(i)), "{:?}", bars.iter().map(|b| b.0).collect::<Vec<_>>());
-        assert!(bars.iter().filter(|b| b.1.is_some()).all(|b| b.1.unwrap().label() == "Am"));
-        assert!(bars.iter().filter(|b| b.1.is_some()).count() >= 2);
+        assert!(bars.iter().all(|b| (0..=3).contains(&b.index)), "{:?}", bars.iter().map(|b| b.index).collect::<Vec<_>>());
+        assert!(bars.iter().filter_map(|b| b.chord).all(|c| c.label() == "Am"));
+        assert!(bars.iter().filter(|b| b.chord.is_some()).count() >= 2);
         drop(live); // joins the thread
         assert_eq!(r.dropped.load(Ordering::Relaxed), 0);
     }
@@ -381,5 +464,55 @@ mod tests {
         b.votes[Chord { root: 0, quality: 0 }.pack() as usize] += 1.0;
         b.votes[Chord { root: 7, quality: 4 }.pack() as usize] += 2.0;
         assert_eq!(b.chord().map(|c| c.label()).as_deref(), Some("G7"));
+    }
+
+    #[test]
+    fn a_correction_wins_and_can_be_undone() {
+        let r = Readings::new();
+        let am = Chord { root: 9, quality: 1 };
+        let f = Chord { root: 5, quality: 0 };
+        r.add_to_bar(4, Some(am), Some(0.3));
+        r.add_to_bar(4, Some(am), None);
+        r.add_to_bar(4, Some(f), None);
+        assert_eq!(r.bar_list()[0].chord, Some(am));
+        // The artist hears F: it wins, and new readings don't overturn it.
+        r.set_bar_chord(4, Some(Some(f)));
+        r.add_to_bar(4, Some(am), None);
+        let b = &r.bar_list()[0];
+        assert_eq!((b.chord, b.heard, b.edited), (Some(f), Some(am), true));
+        // A rest, then back to what was heard.
+        r.set_bar_chord(4, Some(None));
+        assert_eq!(r.bar_list()[0].chord, None);
+        r.set_bar_chord(4, None);
+        assert_eq!((r.bar_list()[0].chord, r.bar_list()[0].edited), (Some(am), false));
+        // A chord set on a bar nothing was heard in.
+        r.set_bar_chord(7, Some(Some(f)));
+        assert_eq!(r.bar_list().iter().map(|b| (b.index, b.chord)).collect::<Vec<_>>(), vec![(4, Some(am)), (7, Some(f))]);
+        // Undoing a bar that doesn't exist does nothing.
+        r.set_bar_chord(99, None);
+        assert_eq!(r.bar_list().len(), 2);
+    }
+
+    #[test]
+    fn candidates_rank_by_share() {
+        let mut b = Bar::default();
+        assert!(b.candidates(3).is_empty());
+        let am = Chord { root: 9, quality: 1 };
+        let c = Chord { root: 0, quality: 0 };
+        b.votes[am.pack() as usize] = 3.0;
+        b.votes[c.pack() as usize] = 1.0;
+        assert_eq!(b.candidates(3), vec![(am, 0.75), (c, 0.25)]);
+        assert_eq!(b.candidates(1), vec![(am, 0.75)]);
+    }
+
+    #[test]
+    fn the_lock_wins_over_the_reading() {
+        let r = Readings::new();
+        r.key.store(3 + 12, Ordering::Relaxed); // D# minor
+        assert_eq!(r.chosen_key(), 15);
+        r.key_lock.store(11, Ordering::Relaxed); // B major
+        assert_eq!(r.chosen_key(), 11);
+        r.key_lock.store(-1, Ordering::Relaxed);
+        assert_eq!(r.chosen_key(), 15);
     }
 }

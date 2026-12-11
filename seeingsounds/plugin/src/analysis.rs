@@ -46,6 +46,8 @@ pub struct Key {
     pub minor: bool,
     pub confidence: f64,
     pub runner_up: (usize, bool),
+    /// The runner-up's score, on the same scale as `confidence`.
+    pub runner_up_confidence: f64,
 }
 
 impl Key {
@@ -402,7 +404,7 @@ pub fn estimate_key(ch: &[f64; 12]) -> Option<Key> {
     let mut order: Vec<usize> = (0..scores.len()).collect();
     order.sort_by(|&i, &j| scores[j].2.partial_cmp(&scores[i].2).unwrap_or(std::cmp::Ordering::Equal).then(i.cmp(&j)));
     let (b, s) = (scores[order[0]], scores[order[1]]);
-    Some(Key { tonic: b.0, minor: b.1, confidence: round4(b.2), runner_up: (s.0, s.1) })
+    Some(Key { tonic: b.0, minor: b.1, confidence: round4(b.2), runner_up: (s.0, s.1), runner_up_confidence: round4(s.2) })
 }
 
 /// Chord qualities: suffix and intervals above the root.

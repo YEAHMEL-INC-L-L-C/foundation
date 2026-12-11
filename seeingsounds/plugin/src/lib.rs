@@ -5,7 +5,7 @@
 use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
 use rtrb::Producer;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Arc;
 
 pub mod analysis;
@@ -14,6 +14,7 @@ pub mod live;
 pub mod feedback;
 pub mod midi;
 pub mod recorder;
+pub mod theory;
 
 use live::{LiveAnalyzer, Readings};
 
@@ -31,13 +32,21 @@ pub struct SeeingSoundsParams {
     /// Window size and scale, saved with the project.
     #[persist = "editor-state"]
     editor_state: Arc<EguiState>,
+    /// The key the artist locked (tonic + 12 for minor), or -1 to follow the
+    /// reading. Saved with the project.
+    #[persist = "key-lock"]
+    key_lock: Arc<AtomicI32>,
 }
 
 impl Default for SeeingSounds {
     fn default() -> Self {
+        let readings = Arc::new(Readings::new());
         Self {
-            params: Arc::new(SeeingSoundsParams { editor_state: EguiState::from_size(480, 520) }),
-            readings: Arc::new(Readings::new()),
+            params: Arc::new(SeeingSoundsParams {
+                editor_state: EguiState::from_size(editor::DEFAULT_SIZE.0, editor::DEFAULT_SIZE.1),
+                key_lock: readings.key_lock.clone(),
+            }),
+            readings,
             analyzer: None,
             tx: None,
             was_playing: false,

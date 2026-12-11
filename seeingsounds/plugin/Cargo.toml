@@ -1,6 +1,6 @@
 [package]
 name = "seeing_sounds_plugin"
-version = "0.2.0"
+version = "0.3.0"
 description = "Seeing Sounds as an audio plug-in: live tempo and key in the DAW"
 authors = ["YEAHMEL INC LLC"]
 license = "AGPL-3.0-or-later"
@@ -16,10 +16,12 @@ members = ["xtask"]
 crate-type = ["cdylib", "lib"]
 
 [features]
-default = []
-# VST3 export. NIH-plug's VST3 bindings are GPLv3, so a binary built with this
-# feature must be distributed under GPLv3. CLAP export (always on) has no such
-# requirement. See README.md.
+default = ["vst3"]
+# VST3 export, on by default: one build makes both "Seeing Sounds.clap" and
+# "Seeing Sounds.vst3". NIH-plug's VST3 bindings (vst3-sys) are GPLv3, which
+# combines with this plug-in's AGPLv3 (both licenses allow it, section 13);
+# Steinberg's VST 3 SDK itself is MIT since 3.8. Build with
+# --no-default-features for CLAP only. See README.md.
 vst3 = ["nih_plug/vst3"]
 # A standalone app for testing without a DAW (needs ALSA/JACK headers on Linux).
 standalone = ["nih_plug/standalone"]

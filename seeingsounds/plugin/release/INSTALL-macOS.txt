@@ -1,16 +1,25 @@
 Seeing Sounds plug-in for macOS (Apple silicon and Intel)
 
-1. Open Finder, choose Go > Go to Folder..., and paste:
+The zip has the same plug-in in two formats. Install one or both:
+  - "Seeing Sounds.vst3" for FL Studio (any version from 20), Ableton Live,
+    Studio One, Cubase, Reaper and most DAWs.
+  - "Seeing Sounds.clap" for FL Studio 2024+, Bitwig, Reaper and other
+    CLAP hosts.
+Pro Tools loads neither (it only loads AAX), and Logic needs AU: not yet.
+
+1. Open Finder, choose Go > Go to Folder..., and paste the folder for the
+   format:
+       ~/Library/Audio/Plug-Ins/VST3
        ~/Library/Audio/Plug-Ins/CLAP
    If it says the folder doesn't exist, go to ~/Library/Audio/Plug-Ins
-   and make a new folder named CLAP.
-2. Drag "Seeing Sounds.clap" into that folder.
+   and make a new folder with that name.
+2. Drag "Seeing Sounds.vst3" (or ".clap") into that folder.
 3. This beta isn't notarized by Apple yet, so macOS blocks it until you
-   allow it once. Open Terminal and paste:
+   allow it once. Open Terminal and paste the line for what you installed:
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Seeing\ Sounds.vst3
        xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/CLAP/Seeing\ Sounds.clap
 4. FL Studio: Options > Manage plugins > Find installed plugins.
    Seeing Sounds is under Effects. Put it on the master and press play.
-   Other DAWs that load CLAP plug-ins work too (Bitwig, Reaper, and more).
 
 Free software under the GNU AGPL v3 or later.
 Source, help and updates: https://github.com/YEAHMEL-INC-L-L-C/foundation
