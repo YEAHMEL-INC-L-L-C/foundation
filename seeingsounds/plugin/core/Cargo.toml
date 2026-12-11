@@ -1,0 +1,12 @@
+[package]
+name = "seeing_sounds_core"
+version = "0.3.0"
+description = "Seeing Sounds analysis shared by the plug-ins: tempo, key, chords and onsets"
+authors = ["YEAHMEL INC LLC"]
+license = "AGPL-3.0-or-later"
+publish = false
+edition = "2021"
+rust-version = "1.80"
+
+[dependencies]
+rustfft = "6.4"

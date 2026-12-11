@@ -1,5 +1,6 @@
-# Builds the Seeing Sounds plug-in (CLAP and VST3) for macOS and Windows, so it
-# can be tried without installing Rust. Download from the run's "Artifacts" section.
+# Builds the Seeing Sounds plug-ins (the analyzer and the Sampler, each as CLAP
+# and VST3) for macOS and Windows, so they can be tried without installing
+# Rust. Download from the run's "Artifacts" section.
 #
 # To publish a release anyone can download without a GitHub account: Actions >
 # "Seeing Sounds plug-in" > Run workflow on main, with "Publish a release"
@@ -34,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libx11-xcb-dev libxcb-dri2-0-dev libgl1-mesa-dev libxcursor-dev
-      - run: cargo test --release
+      - run: cargo test --release --workspace
 
   macos:
     runs-on: macos-latest
@@ -42,15 +43,18 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
       # One build for Apple silicon and Intel Macs, bundled as CLAP and VST3.
-      - run: cargo xtask bundle-universal seeing_sounds_plugin --release
+      - run: cargo xtask bundle-universal -p seeing_sounds_plugin -p seeing_sounds_sampler --release
       # Ad-hoc signatures (not notarized): enough for Apple silicon to load them
       # once the download quarantine is removed (see plugin/README.md).
       - run: |
-          codesign --force --deep --sign - "target/bundled/Seeing Sounds.clap"
-          codesign --force --deep --sign - "target/bundled/Seeing Sounds.vst3"
+          for b in "Seeing Sounds" "Seeing Sounds Sampler"; do
+            codesign --force --deep --sign - "target/bundled/$b.clap"
+            codesign --force --deep --sign - "target/bundled/$b.vst3"
+          done
       - run: |
           mkdir -p "target/pkg/Seeing Sounds"
           cp -R "target/bundled/Seeing Sounds.clap" "target/bundled/Seeing Sounds.vst3" "target/pkg/Seeing Sounds/"
+          cp -R "target/bundled/Seeing Sounds Sampler.clap" "target/bundled/Seeing Sounds Sampler.vst3" "target/pkg/Seeing Sounds/"
           cp release/INSTALL-macOS.txt "target/pkg/Seeing Sounds/INSTALL.txt"
           cd target/pkg && ditto -c -k --keepParent "Seeing Sounds" Seeing-Sounds-macOS.zip
       - uses: actions/upload-artifact@v4
@@ -62,12 +66,14 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo xtask bundle seeing_sounds_plugin --release
+      - run: cargo xtask bundle -p seeing_sounds_plugin -p seeing_sounds_sampler --release
       - shell: pwsh
         run: |
           New-Item -ItemType Directory -Force "target/pkg/Seeing Sounds" | Out-Null
-          Copy-Item -Recurse "target/bundled/Seeing Sounds.clap" "target/pkg/Seeing Sounds/"
-          Copy-Item -Recurse "target/bundled/Seeing Sounds.vst3" "target/pkg/Seeing Sounds/"
+          foreach ($b in "Seeing Sounds", "Seeing Sounds Sampler") {
+            Copy-Item -Recurse "target/bundled/$b.clap" "target/pkg/Seeing Sounds/"
+            Copy-Item -Recurse "target/bundled/$b.vst3" "target/pkg/Seeing Sounds/"
+          }
           Copy-Item release/INSTALL-Windows.txt "target/pkg/Seeing Sounds/INSTALL.txt"
           Compress-Archive -Path "target/pkg/Seeing Sounds" -DestinationPath target/pkg/Seeing-Sounds-Windows.zip
       - uses: actions/upload-artifact@v4
