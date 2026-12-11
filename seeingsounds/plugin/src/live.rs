@@ -404,7 +404,7 @@ const _: () = assert!(QUALITIES.len() <= 8, "Chord::pack fits 8 qualities per ro
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analysis::tests::groove;
+    use seeing_sounds_core::testing::groove;
     use std::time::Instant;
 
     #[test]

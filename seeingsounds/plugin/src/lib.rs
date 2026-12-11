@@ -8,7 +8,8 @@ use rtrb::Producer;
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Arc;
 
-pub mod analysis;
+/// The tempo, key and chord math lives in `core/` so the sampler can share it.
+pub use seeing_sounds_core::analysis;
 pub mod editor;
 pub mod live;
 pub mod feedback;

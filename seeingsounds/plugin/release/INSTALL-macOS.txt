@@ -1,10 +1,12 @@
-Seeing Sounds plug-in for macOS (Apple silicon and Intel)
+Seeing Sounds plug-ins for macOS (Apple silicon and Intel)
 
-The zip has the same plug-in in two formats. Install one or both:
-  - "Seeing Sounds.vst3" for FL Studio (any version from 20), Ableton Live,
+The zip has two plug-ins, each in two formats:
+  - Seeing Sounds (an effect: live key, tempo and chords) and
+  - Seeing Sounds Sampler (an instrument: 16 pads and keys, beta).
+Install either or both, in one or both formats:
+  - ".vst3" for FL Studio (any version from 20), Ableton Live,
     Studio One, Cubase, Reaper and most DAWs.
-  - "Seeing Sounds.clap" for FL Studio 2024+, Bitwig, Reaper and other
-    CLAP hosts.
+  - ".clap" for FL Studio 2024+, Bitwig, Reaper and other CLAP hosts.
 Pro Tools loads neither (it only loads AAX), and Logic needs AU: not yet.
 
 1. Open Finder, choose Go > Go to Folder..., and paste the folder for the
@@ -13,13 +15,17 @@ Pro Tools loads neither (it only loads AAX), and Logic needs AU: not yet.
        ~/Library/Audio/Plug-Ins/CLAP
    If it says the folder doesn't exist, go to ~/Library/Audio/Plug-Ins
    and make a new folder with that name.
-2. Drag "Seeing Sounds.vst3" (or ".clap") into that folder.
+2. Drag "Seeing Sounds.vst3" and "Seeing Sounds Sampler.vst3" (or the
+   ".clap" ones) into that folder.
 3. This beta isn't notarized by Apple yet, so macOS blocks it until you
    allow it once. Open Terminal and paste the line for what you installed:
        xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Seeing\ Sounds.vst3
        xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/CLAP/Seeing\ Sounds.clap
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Seeing\ Sounds\ Sampler.vst3
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/CLAP/Seeing\ Sounds\ Sampler.clap
 4. FL Studio: Options > Manage plugins > Find installed plugins.
-   Seeing Sounds is under Effects. Put it on the master and press play.
+   Seeing Sounds is under Effects: put it on the master and press play.
+   Seeing Sounds Sampler is under Generators: add it to the Channel rack.
 
 Free software under the GNU AGPL v3 or later.
 Source, help and updates: https://github.com/YEAHMEL-INC-L-L-C/foundation

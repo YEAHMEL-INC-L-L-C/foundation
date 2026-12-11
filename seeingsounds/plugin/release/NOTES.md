@@ -8,6 +8,8 @@ Put it on your master in FL Studio (or any DAW that loads VST3 or CLAP) and it s
 
 New in 0.3: **you have the final word.** Lock the key or swap to the runner-up in one click (the piano, numerals and MIDI follow), fix any bar's chord, drag to select bars and save just those, scroll back through the song, hover for what the numbers mean, and resize the window. Now in **VST3** as well as CLAP.
 
+**New: Seeing Sounds Sampler (beta)**, a second plug-in in the same download. An instrument with 16 pads and chromatic keys for your own WAVs: **chop a loop where the Seeing Sounds engine hears the hits**, each sample tagged with its key and tempo, one-shot, gate or loop play with an envelope, filter, tune and pan per pad, and **eight macro knobs** your DAW can automate. Save the kit, with its look (five themes, every color, your own art, and a layout you drag into place), as a **pack** you can share.
+
 The **Song feedback** tab records a take of your song and, only when you press the button, sends it for detailed AI feedback: feeling, lyrics, delivery, mainstream appeal, mix notes with timestamps, and next steps.
 
 ### Download
@@ -15,6 +17,6 @@ The **Song feedback** tab records a take of your song and, only when you press t
 - **Mac** (Apple silicon and Intel): `Seeing-Sounds-macOS.zip`
 - **Windows** (64-bit): `Seeing-Sounds-Windows.zip`
 
-Each zip has the plug-in as VST3 and CLAP, and an `INSTALL` file with the steps. Pro Tools (AAX) and Logic (AU) aren't supported yet. This beta isn't signed by Apple or Microsoft yet, so the first open needs one extra step, which the `INSTALL` file explains.
+Each zip has both plug-ins as VST3 and CLAP, and an `INSTALL` file with the steps. Pro Tools (AAX) and Logic (AU) aren't supported yet. This beta isn't signed by Apple or Microsoft yet, so the first open needs one extra step, which the `INSTALL` file explains.
 
 Questions, bugs, ideas: [open an issue](https://github.com/YEAHMEL-INC-L-L-C/foundation/issues).

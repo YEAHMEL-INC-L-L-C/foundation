@@ -1,0 +1,40 @@
+[package]
+name = "seeing_sounds_sampler"
+version = "0.1.0"
+description = "Seeing Sounds Sampler: 16 pads and keys, chopped on the beat's own onsets, with packs you can build and share"
+authors = ["YEAHMEL INC LLC"]
+license = "AGPL-3.0-or-later"
+publish = false
+edition = "2021"
+rust-version = "1.80"
+
+[lib]
+# cdylib is the plug-in; lib lets tests and the preview example use it.
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = ["vst3"]
+# Same as the analyzer: one build makes both "Seeing Sounds Sampler.clap" and
+# "Seeing Sounds Sampler.vst3". See ../README.md for the VST3 licensing note.
+vst3 = ["nih_plug/vst3"]
+standalone = ["nih_plug/standalone"]
+
+[dependencies]
+seeing_sounds_core = { path = "../core" }
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683", default-features = false }
+nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683" }
+rtrb = "0.3"
+png = "0.17"
+hound = "3.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Packs are zips. Only stored and deflated entries, in pure Rust.
+zip = { version = "4.2", default-features = false, features = ["deflate-flate2"] }
+
+# The system's own file dialog for loading samples and packs. Linux builds
+# (used for tests) type a path instead.
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+rfd = { version = "0.15", default-features = false }
+
+[dev-dependencies]
+eframe = { version = "0.31.1", default-features = false, features = ["glow", "default_fonts", "x11"] }
