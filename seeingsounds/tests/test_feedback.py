@@ -96,3 +96,20 @@ def test_provider_failure_is_a_clean_error(client, monkeypatch):
 def test_schema_requires_every_section():
     req = set(ai_provider.FEEDBACK_SCHEMA["required"])
     assert {"feeling", "lyrics", "delivery", "mainstream", "mix", "next_steps"} <= req
+
+
+def test_feedback_follows_the_creative_ai_policy():
+    """Mel's Dec 12, 2026 policy: quick ideas are fine; finished lyrics, voice
+    changes and generated audio are not. The model is told so, and the answer
+    has a place for the ideas."""
+    rules = ai_provider.SYSTEM_INSTRUCTION
+    assert "Never write lyrics for the artist" in rules
+    assert "sound like another person" in rules
+    assert "never offer to make songs, beats or audio" in rules
+    assert "decides what they write, record, produce and release" in rules
+
+    schema = ai_provider.FEEDBACK_SCHEMA
+    assert "suggestions" in schema["required"]
+    item = schema["properties"]["suggestions"]["items"]
+    assert set(item["properties"]["kind"]["enum"]) == {"scheme", "wordplay", "timing", "emphasis", "conviction", "enunciation"}
+    assert set(item["required"]) == {"kind", "time", "idea"}

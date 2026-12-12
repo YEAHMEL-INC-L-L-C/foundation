@@ -9,8 +9,10 @@ Seeing Sounds started as a song by [YeahMel](https://yeahmel.com), produced by S
 ## Principles
 
 - **Math first.** Visuals are driven by measurements of the audio, and the numbers have to add up.
-- **No AI-generated audio or images.** Making and editing music belongs to the artist and their DAW. Artwork comes from the artist.
-- **The artist decides.** The software measures and suggests. Creative judgment stays human.
+- **Pure creativity, fueled by an ultra learning machine.** Generative AI for images and video is welcome. Describing the visual you want, in as much detail as you like, is a creative act, not a shortcut.
+- **Your words and your voice stay yours.** Seeing Sounds never writes your lyrics word for word, never changes your voice to sound like someone else, and never makes songs or audio. It can give quick ideas: schemes, wordplay, timing, emphasis, conviction and enunciation.
+- **Creative focus first.** Before any suggestion, the app shows Mel's reminder in a yellow note: although these features are always available, Mel believes in pushing through any writer's block with pure creative focus.
+- **The artist decides.** You have the final say on what you write, record, produce and release.
 
 The full product definition is in [PROJECT_RECORD.md](PROJECT_RECORD.md).
 
@@ -54,6 +56,8 @@ A browser app for the math engine. Drop in a track, or use the built-in 92 BPM s
 It also shows a 60 fps visualizer drawn from the track (a pulsing orb, vocal ring, drips and sparkles in the logo's colors) and exports it as a video, up to 1080p at 60 fps with stereo audio, ending on a "Powered by Seeing Sounds / YeahMel" card. Videos can be shared from phones or downloaded.
 
 The Design panel lets you change what the visuals and videos say and look like: the song title, artist name and outro text, the title font (five choices, from dripping paint to marker), and the five colours the visuals are built from, each following part of the sound. Changes apply live and are saved on your device.
+
+When the server has a Gemini key, the web app also gives detailed AI song feedback: feeling, lyrics, delivery, quick writing ideas, mainstream appeal and mix, grounded in the measurements. Above it sits Mel's creative-focus reminder, a yellow note with red text and a box to tick to agree to the current [terms](terms/index.html) and [privacy policy](privacy/index.html). The feedback stays locked until the box is ticked, and the tick is saved on the device for that version of the terms (`src/feedback/consent.ts`). The model's instructions draw the same line as the principles above (`api/ai_provider.py`).
 
 Uploads can be mono or stereo WAV at 16, 24 or 32-bit, FLAC, MP3 and more, of any length. On the web, the Python server analyzes them; in the desktop and iOS app, or offline, the same engines run on the device.
 
@@ -104,8 +108,10 @@ On Windows, activate the environment with `.venv\Scripts\activate`.
 - [x] Offline cover visualizer for ZEAL (16:9, 9:16, square)
 - [x] Deeper analysis: key, beat grid, phrasing, tension and release
 - [x] Local web app: upload a track and see the analysis
+- [x] AI song feedback with quick writing ideas, behind Mel's creative-focus reminder
 - [ ] Audio plug-in: live key and tempo (started, CLAP)
 - [ ] Editable rules that map sound to color, motion, and type
+- [ ] AI images and video from a description, in the Seeing Sounds look
 - [ ] First public demo
 
 ## About the creator
