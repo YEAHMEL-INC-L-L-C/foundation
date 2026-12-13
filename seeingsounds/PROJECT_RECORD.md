@@ -2,7 +2,7 @@
 **Owner:** YEAHMEL INC LLC | **Founder:** Melvin Gregory King (YeahMel) | **Last Updated:** Dec 12, 2026
 
 ## Product Vision
-An interactive, ethical music-to-visual analysis and design studio ("CapCut-style control tuned for musicians, driven by verified music math"). Helps independent artists inspect the mathematical and cognitive structure of their tracks and map sound to customizable visual elements (color, motion, typography) Everything that is Seeing Sounds is pure creativity, fueled by an ultra learning machine, and the artist keeps the final say on everything they write, record, produce and release.
+An interactive, ethical music-to-visual analysis and design studio ("CapCut-style control tuned for musicians, driven by verified music math"). Helps independent artists inspect the mathematical and cognitive structure of their tracks and map sound to customizable visual elements (color, motion, typography). Everything that is Seeing Sounds is pure creativity, fueled by an ultra learning machine, and the artist keeps the final say on everything they write, record, produce and release.
 
 ## Confirmed Requirements
 - **Creative AI policy** (updated by Mel on Dec 12, 2026; replaces the earlier "zero AI image generation" rule):
