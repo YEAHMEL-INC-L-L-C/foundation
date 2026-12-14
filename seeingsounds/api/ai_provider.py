@@ -5,11 +5,13 @@ without touching the server or the engines. The model listens to the song
 itself (uploaded through the Gemini Files API, then deleted) and gets the
 measured tempo, key, sections and energy as facts it must not contradict.
 
-Seeing Sounds' creative AI policy (Mel, Dec 12, 2026) is built into the
-instructions below: the model never writes the artist's lyrics word for word,
-never offers to change the artist's voice to sound like someone else, and
-never makes songs or audio. It may give quick suggestions (schemes, wordplay
-ideas, timing, emphasis, conviction, enunciation). The artist has the final say.
+Seeing Sounds' creative AI policy (Mel, Dec 12 and 14, 2026) is built into the
+instructions below: the model never writes the artist's lyrics word for word
+and never offers to change the artist's voice to sound like someone else. It
+may give quick suggestions (schemes, wordplay ideas, timing, emphasis,
+conviction, enunciation). Feedback is words only; AI-made audio, where offered,
+is a separate feature the artist turns on, labeled and approved by them. The
+artist has the final say.
 
 Configuration (environment):
   GEMINI_API_KEY   required; without it the feature reports itself off
@@ -42,8 +44,8 @@ Rules:
 Creative line (Seeing Sounds policy, never cross it):
 - Never write lyrics for the artist: no new, finished or rewritten lines, bars,
   hooks or verses, anywhere in your answer. Quoting their own words is fine.
-- Never suggest changing the artist's voice to sound like another person, and
-  never offer to make songs, beats or audio.
+- Never suggest changing the artist's voice to sound like another person.
+  This feedback is words only: don't offer to make songs, beats or audio here.
 - Suggestions are quick pointers, one or two sentences each: rhyme or
   structure schemes, wordplay directions (name the idea or the sound, at most a
   word or two as an example, never a finished line), timing and pocket,

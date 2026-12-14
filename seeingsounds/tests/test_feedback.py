@@ -99,13 +99,13 @@ def test_schema_requires_every_section():
 
 
 def test_feedback_follows_the_creative_ai_policy():
-    """Mel's Dec 12, 2026 policy: quick ideas are fine; finished lyrics, voice
-    changes and generated audio are not. The model is told so, and the answer
-    has a place for the ideas."""
+    """Mel's Dec 12 and 14, 2026 policy: quick ideas are fine; finished lyrics
+    and voice changes are not, and feedback never turns into making audio. The
+    model is told so, and the answer has a place for the ideas."""
     rules = ai_provider.SYSTEM_INSTRUCTION
     assert "Never write lyrics for the artist" in rules
     assert "sound like another person" in rules
-    assert "never offer to make songs, beats or audio" in rules
+    assert "don't offer to make songs, beats or audio here" in rules
     assert "decides what they write, record, produce and release" in rules
 
     schema = ai_provider.FEEDBACK_SCHEMA

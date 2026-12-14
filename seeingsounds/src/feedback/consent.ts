@@ -3,7 +3,7 @@
 // is kept on their device, like the Design panel settings. Changing
 // POLICY_VERSION (when the terms or policy change) asks everyone again.
 
-export const POLICY_VERSION = '2026-12-12';
+export const POLICY_VERSION = '2026-12-14';
 
 const STORAGE_KEY = 'seeing-sounds.ai-terms.v1';
 

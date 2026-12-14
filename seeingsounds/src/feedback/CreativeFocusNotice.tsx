@@ -17,9 +17,9 @@ export default function CreativeFocusNotice({ agreed, onChange }: { agreed: bool
       </p>
       <p className="text-base font-bold leading-snug sm:text-lg">{FOCUS_REMINDER}</p>
       <p className="text-sm leading-relaxed">
-        Seeing Sounds never writes your lyrics for you, never changes your voice to sound like someone else, and never makes songs or
-        audio. It gives quick ideas: schemes, wordplay, timing, emphasis, conviction and enunciation. You have the final say on what you
-        write, record, produce and release.
+        Seeing Sounds never writes your lyrics for you and never changes your voice to sound like someone else. It gives quick ideas:
+        schemes, wordplay, timing, emphasis, conviction and enunciation. You have the final say on what you write, record, produce and
+        release.
       </p>
       <label htmlFor={`${id}-agree`} className="flex cursor-pointer items-start gap-3 border-t border-[#fc0111]/30 pt-3 text-sm font-semibold">
         <input
