@@ -5,11 +5,13 @@
 //! corrected, bars selected by dragging and saved on their own, and the strip
 //! scrolled back through the song. The window resizes from its corner. Black,
 //! with the mark's red and pink as accents, set in Archivo like the web app.
+//! The Song feedback tab opens with Mel's note, red on yellow like the web
+//! app's: his reminder and the box that agrees to the updated terms.
 
 use crate::analysis::{Chord, NOTES, QUALITIES};
 use crate::live::{chord_label, key_label, BarInfo, Readings, BANDS, MIN_SECONDS};
 use crate::feedback::{self, Status};
-use crate::{midi, theory};
+use crate::{consent, midi, theory};
 use nih_plug::prelude::{util, Editor};
 use nih_plug_egui::egui::{self, Color32, FontFamily, FontId, Id, Pos2, Rect, RichText, Sense, Stroke, TextureHandle, UiBuilder, Vec2};
 use nih_plug_egui::resizable_window::ResizableWindow;
@@ -28,6 +30,10 @@ const PINK: Color32 = Color32::from_rgb(0xfb, 0x04, 0x6e);
 const WHITE: Color32 = Color32::from_rgb(0xf7, 0xf5, 0xf6);
 const MUTED: Color32 = Color32::from_rgb(0x8e, 0x88, 0x8c);
 const DIM: Color32 = Color32::from_rgb(0x5a, 0x55, 0x59);
+// Mel's note before the suggestions: dark red on yellow (about 4.9:1), edged in
+// the mark's red, as in the web app.
+const NOTE_YELLOW: Color32 = Color32::from_rgb(0xff, 0xe1, 0x4d);
+const NOTE_RED: Color32 = Color32::from_rgb(0xb8, 0x00, 0x10);
 
 /// The SS mark, 128 px, decoded into a texture when the window opens.
 const LOGO_PNG: &[u8] = include_bytes!("../assets/ss-mark-128.png");
@@ -141,6 +147,11 @@ pub struct UiState {
     lyrics: String,
     notes: String,
     feedback: Arc<Mutex<Status>>,
+    /// Whether the box in Mel's note is ticked; read from this computer the
+    /// first time the tab opens (None until then).
+    agreed: Option<bool>,
+    /// Why the tick couldn't be saved, if it couldn't.
+    consent_note: Option<String>,
     /// A message under the feedback (copied, saved, or an error saving).
     fb_note: Option<(String, Option<PathBuf>)>,
     /// The strip's last bar when scrolled back or held still to edit; None
@@ -166,6 +177,11 @@ impl UiState {
         if let Some(e) = editing {
             self.pinned_end = Some(e.max(7));
         }
+    }
+
+    /// Ticks or clears the box in Mel's note without saving it (for the preview).
+    pub fn preview_agreed(&mut self, agreed: bool) {
+        self.agreed = Some(agreed);
     }
 
     /// Opens a tab, optionally with feedback already in it (for the preview).
@@ -340,15 +356,85 @@ fn heading(ui: &mut egui::Ui, t: &str) {
     ui.add_space(4.0);
 }
 
+/// Mel's note before any AI suggestions: his reminder, what Seeing Sounds will
+/// and won't do, and the box that agrees to the updated Terms of Service and
+/// Privacy Policy. Feedback stays locked until it's ticked; the tick is saved
+/// on this computer.
+fn focus_note(ui: &mut egui::Ui, s: &mut UiState) {
+    let named = FontFamily::Name("display".into());
+    let family = if ui.ctx().fonts(|f| f.families().contains(&named)) { named } else { FontFamily::Proportional };
+    egui::Frame::new()
+        .fill(NOTE_YELLOW)
+        .stroke(Stroke::new(2.0_f32, RED))
+        .corner_radius(egui::CornerRadius::same(12))
+        .inner_margin(egui::Margin::same(12))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.label(RichText::new("BEFORE THE SUGGESTIONS").font(FontId::new(10.0, family)).color(NOTE_RED));
+            ui.label(RichText::new(consent::FOCUS_REMINDER).font(text(13.5)).color(NOTE_RED));
+            ui.label(RichText::new(consent::PROMISE).font(text(11.0)).color(NOTE_RED));
+            let (line, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
+            ui.painter().rect_filled(line, 0.0, alpha(RED, 0.3));
+            // The box, drawn for the yellow: white with a red edge and a red tick.
+            let v = ui.visuals_mut();
+            for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active] {
+                w.bg_fill = Color32::WHITE;
+                w.weak_bg_fill = Color32::WHITE;
+                w.bg_stroke = Stroke::new(2.0_f32, RED);
+                w.fg_stroke = Stroke::new(2.5_f32, NOTE_RED);
+                w.corner_radius = egui::CornerRadius::same(4);
+                w.expansion = 0.0;
+            }
+            v.hyperlink_color = NOTE_RED;
+            let mut on = s.agreed == Some(true);
+            let mut changed = false;
+            ui.horizontal_wrapped(|ui| {
+                changed |= ui.add(egui::Checkbox::without_text(&mut on)).changed();
+                ui.add_space(4.0);
+                ui.spacing_mut().item_spacing.x = 0.0;
+                let f = text(11.5);
+                let words = |t: &str| RichText::new(t).font(f.clone()).color(NOTE_RED);
+                // The words tick the box too, like a label in the web app.
+                if ui.add(egui::Label::new(words("I agree to the updated ")).sense(Sense::click())).clicked() {
+                    on = !on;
+                    changed = true;
+                }
+                if ui.link(words("Terms of Service").underline()).clicked() {
+                    feedback::open_url(&format!("{}{}", feedback::server(), consent::TERMS_PATH));
+                }
+                ui.label(words(" and "));
+                if ui.link(words("Privacy Policy").underline()).clicked() {
+                    feedback::open_url(&format!("{}{}", feedback::server(), consent::PRIVACY_PATH));
+                }
+                ui.label(words("."));
+            });
+            if changed {
+                s.agreed = Some(on);
+                s.consent_note = consent::save(on).err();
+            }
+            if let Some(e) = &s.consent_note {
+                ui.label(RichText::new(e).font(text(10.0)).color(NOTE_RED));
+            }
+        });
+}
+
 fn feedback_view(ui: &mut egui::Ui, r: &Readings, s: &mut UiState, playing: bool) {
     let status = s.feedback.lock().map(|g| g.clone()).unwrap_or_default();
     let take = r.take.lock().ok().and_then(|t| t.as_ref().map(|t| t.seconds()));
     let recording = r.rec_active.load(Ordering::Relaxed);
     let armed = r.rec_armed.load(Ordering::Relaxed);
+    if s.agreed.is_none() {
+        s.agreed = Some(consent::agreed());
+    }
 
     egui::ScrollArea::vertical().auto_shrink([false, false]).max_height(ui.available_height() - 22.0).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
-        if let Status::Done(fb) = &status {
+        // Mel's reminder comes before any suggestions, every time.
+        focus_note(ui, s);
+        ui.add_space(6.0);
+        let agreed = s.agreed == Some(true);
+        if let (Status::Done(fb), true) = (&status, agreed) {
             ui.label(RichText::new(&fb.summary).font(text(13.0)).color(WHITE));
             heading(ui, "FEELING");
             para(ui, "Mood", &fb.feeling.mood);
@@ -368,6 +454,17 @@ fn feedback_view(ui: &mut egui::Ui, r: &Readings, s: &mut UiState, playing: bool
             para(ui, "Flow", &fb.delivery.flow);
             for c in &fb.delivery.clarity_notes {
                 para(ui, &c.time, &c.note);
+            }
+            if fb.suggestions.iter().any(|g| !g.idea.trim().is_empty()) {
+                heading(ui, "QUICK WRITING IDEAS");
+                ui.label(RichText::new("Ideas, not lyrics. Every word is yours to write.").font(text(10.5)).color(MUTED));
+                for g in &fb.suggestions {
+                    let label = match g.time.trim() {
+                        "" => g.label(),
+                        time => format!("{} {time}", g.label()),
+                    };
+                    para(ui, &label, &g.idea);
+                }
             }
             heading(ui, "MAINSTREAM APPEAL");
             para(ui, "Appeal", &fb.mainstream.appeal);
@@ -469,12 +566,15 @@ fn feedback_view(ui: &mut egui::Ui, r: &Readings, s: &mut UiState, playing: bool
                 });
             }
             _ => {
-                let ready = take.is_some() && !recording;
+                let ready = take.is_some() && !recording && agreed;
                 let b = egui::Button::new(RichText::new("Get detailed feedback").color(WHITE).font(text(12.0))).fill(if ready { PINK } else { CARD });
                 if ui.add_enabled(ready, b).clicked() {
                     if let Some(t) = r.take.lock().ok().and_then(|t| t.clone()) {
                         feedback::send(t, s.title.clone(), s.lyrics.clone(), s.notes.clone(), s.feedback.clone());
                     }
+                }
+                if !agreed {
+                    ui.label(RichText::new("Tick the box in the yellow note to turn feedback on.").font(text(10.5)).color(PINK));
                 }
                 if let Status::Failed(e) = &status {
                     ui.label(RichText::new(e).font(text(11.0)).color(RED));
