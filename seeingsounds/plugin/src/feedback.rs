@@ -1,7 +1,8 @@
 //! Detailed song feedback from the Seeing Sounds server (`POST /api/feedback`,
 //! the same service the web app uses): the recorded take goes up with any
 //! lyrics and notes, and the server's AI feedback comes back. Runs on its own
-//! thread; nothing is sent unless the artist presses the button.
+//! thread; nothing is sent unless the artist has ticked the box in Mel's note
+//! (see `consent`) and presses the button.
 
 use crate::recorder::Take;
 use serde::Deserialize;
@@ -82,6 +83,32 @@ pub struct MixNote {
     pub fix: String,
 }
 
+/// A quick writing idea (scheme, wordplay, timing, emphasis, conviction or
+/// enunciation). Never finished lyrics: the artist writes every word.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Suggestion {
+    pub kind: String,
+    pub time: String,
+    pub idea: String,
+}
+
+impl Suggestion {
+    /// The kind as a label, like the web app shows it.
+    pub fn label(&self) -> String {
+        match self.kind.as_str() {
+            "scheme" => "Scheme",
+            "wordplay" => "Wordplay",
+            "timing" => "Timing",
+            "emphasis" => "Emphasis",
+            "conviction" => "Conviction",
+            "enunciation" => "Enunciation",
+            other => other,
+        }
+        .to_string()
+    }
+}
+
 /// The feedback, as `api/ai_provider.py`'s FEEDBACK_SCHEMA defines it. Every
 /// field defaults, so a partial answer still shows what it has.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -91,6 +118,7 @@ pub struct Feedback {
     pub feeling: Feeling,
     pub lyrics: Lyrics,
     pub delivery: Delivery,
+    pub suggestions: Vec<Suggestion>,
     pub mainstream: Mainstream,
     pub mix: Vec<MixNote>,
     pub next_steps: Vec<String>,
@@ -103,40 +131,59 @@ struct Reply {
     error: Option<String>,
 }
 
+/// Adds a titled list to the text, skipping empty lines and empty sections.
+fn section(t: &mut String, name: &str, intro: &[&str], lines: Vec<String>) {
+    let lines: Vec<String> = lines.into_iter().filter(|l| !l.trim().is_empty()).collect();
+    if !lines.is_empty() {
+        t.push_str(&format!("\n{name}\n"));
+        for i in intro {
+            t.push_str(&format!("{i}\n"));
+        }
+        for l in lines {
+            t.push_str(&format!("- {l}\n"));
+        }
+    }
+}
+
 impl Feedback {
     /// Plain text, for copying or saving.
     pub fn to_text(&self, title: &str) -> String {
         let mut t = format!("Seeing Sounds song feedback: {title}\n\n{}\n", self.summary);
-        let mut sec = |name: &str, lines: Vec<String>| {
-            let lines: Vec<String> = lines.into_iter().filter(|l| !l.trim().is_empty()).collect();
-            if !lines.is_empty() {
-                t.push_str(&format!("\n{name}\n"));
-                for l in lines {
-                    t.push_str(&format!("- {l}\n"));
-                }
-            }
-        };
         let f = &self.feeling;
-        sec("FEELING", vec![format!("Mood: {}", f.mood), format!("Atmosphere: {}", f.atmosphere), format!("Energy: {}", f.energy_arc)]);
+        section(&mut t, "FEELING", &[], vec![format!("Mood: {}", f.mood), format!("Atmosphere: {}", f.atmosphere), format!("Energy: {}", f.energy_arc)]);
         let l = &self.lyrics;
         let mut ly = vec![format!("Themes: {}", l.themes.join(", ")), format!("Story: {}", l.story)];
         ly.extend(l.breakdown.iter().map(|b| format!("{}–{} {}: {}", b.start, b.end, b.section, b.notes)));
         ly.extend(l.standout_lines.iter().map(|s| format!("{} \"{}\" — {}", s.time, s.line, s.why)));
-        sec("LYRICS", ly);
+        section(&mut t, "LYRICS", &[], ly);
         let d = &self.delivery;
         let mut dl = vec![format!("Enunciation: {}", d.enunciation), format!("Flow: {}", d.flow)];
         dl.extend(d.clarity_notes.iter().map(|c| format!("{} {}", c.time, c.note)));
-        sec("DELIVERY", dl);
+        section(&mut t, "DELIVERY", &[], dl);
+        // Mel's reminder comes before the ideas here too.
+        section(
+            &mut t,
+            "QUICK WRITING IDEAS",
+            &[crate::consent::FOCUS_REMINDER, "Ideas, not lyrics. Every word is yours to write."],
+            self.suggestions
+                .iter()
+                .filter(|g| !g.idea.trim().is_empty())
+                .map(|g| match g.time.trim() {
+                    "" => format!("{}: {}", g.label(), g.idea),
+                    time => format!("{} {time}: {}", g.label(), g.idea),
+                })
+                .collect(),
+        );
         let m = &self.mainstream;
-        sec("MAINSTREAM APPEAL", vec![
+        section(&mut t, "MAINSTREAM APPEAL", &[], vec![
             format!("Appeal: {}", m.appeal),
             format!("Hook: {}", m.hook_strength),
             format!("Lanes: {}", m.comparable_lanes.join(", ")),
             format!("Playlists: {}", m.playlist_fit.join(", ")),
         ]);
-        sec("MIX", self.mix.iter().map(|x| format!("{} ({}): {} Fix: {}", x.area, x.time, x.note, x.fix)).collect());
-        sec("NEXT STEPS", self.next_steps.clone());
-        sec("ABOUT THE MEASUREMENTS", vec![self.measurement_notes.clone()]);
+        section(&mut t, "MIX", &[], self.mix.iter().map(|x| format!("{} ({}): {} Fix: {}", x.area, x.time, x.note, x.fix)).collect());
+        section(&mut t, "NEXT STEPS", &[], self.next_steps.clone());
+        section(&mut t, "ABOUT THE MEASUREMENTS", &[], vec![self.measurement_notes.clone()]);
         t
     }
 }
@@ -253,7 +300,25 @@ mod tests {
         assert_eq!(f.summary, "ok");
         assert_eq!(f.mix[0].area, "808");
         assert!(f.lyrics.themes.is_empty());
-        assert!(f.to_text("Song").contains("NEXT STEPS\n- one"));
+        assert!(f.suggestions.is_empty());
+        let text = f.to_text("Song");
+        assert!(text.contains("NEXT STEPS\n- one"));
+        assert!(!text.contains("QUICK WRITING IDEAS"), "no ideas, no section");
+    }
+
+    #[test]
+    fn writing_ideas_come_after_mels_reminder() {
+        let f: Feedback = serde_json::from_str(
+            r#"{"summary":"ok","suggestions":[{"kind":"wordplay","time":"1:02","idea":"Play on the double meaning of the hook's last word."},{"kind":"new-kind","time":"","idea":"Something else."}]}"#,
+        )
+        .unwrap();
+        assert_eq!(f.suggestions[0].label(), "Wordplay");
+        assert_eq!(f.suggestions[1].label(), "new-kind");
+        let text = f.to_text("Song");
+        let reminder = text.find(crate::consent::FOCUS_REMINDER).expect("the reminder is in the text");
+        let idea = text.find("- Wordplay 1:02: Play on the double meaning").expect("the idea is in the text");
+        assert!(text.find("QUICK WRITING IDEAS").unwrap() < reminder && reminder < idea);
+        assert!(text.contains("- new-kind: Something else."));
     }
 
     #[test]

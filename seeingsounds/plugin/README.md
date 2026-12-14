@@ -45,8 +45,24 @@ notes; the hint names the ones that differ (here F against E).
   when you press **Get detailed feedback**, sends it with any title, lyrics and
   notes to the Seeing Sounds server (`app.yeahmel.com/api/feedback`, the same
   AI feedback as the web app). The answer covers feeling, lyrics, delivery,
-  mainstream appeal, mix notes and next steps, and can be copied or saved as
-  text next to the MIDI files.
+  mainstream appeal, quick writing ideas (schemes, wordplay, timing, emphasis,
+  conviction, enunciation: ideas, never lyrics), mix notes and next steps, and
+  can be copied or saved as text next to the MIDI files.
+
+  The tab opens with **Mel's note**, red on yellow like the web app's: his
+  reminder ("Although these features are always available, Mel believes in
+  pushing through any writer's block with pure creative focus."), what Seeing
+  Sounds won't do (write your lyrics, or change your voice to sound like
+  someone else), and a box to tick to agree to the updated
+  [Terms of Service](https://app.yeahmel.com/terms/#creativity-and-ai) and
+  [Privacy Policy](https://app.yeahmel.com/privacy/#ai-song-feedback).
+  **Get detailed feedback** stays off, and earlier feedback stays hidden, until
+  the box is ticked. The tick is saved on your computer only, in
+  `ai-terms.json` in the Seeing Sounds settings folder
+  (`%APPDATA%\Seeing Sounds` on Windows,
+  `~/Library/Application Support/Seeing Sounds` on macOS,
+  `~/.config/seeing-sounds` on Linux), and asked for again when the terms
+  change. Unticking the box deletes it.
 
 Key and tempo reset each time playback starts; the bar map builds up over
 plays until you press **Clear bars**. Chord reading on full mixes is a guide,

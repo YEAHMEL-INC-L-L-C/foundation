@@ -5,7 +5,8 @@
 //!
 //! SS_PREVIEW_LOCK=11 locks a key (tonic + 12 for minor; 11 = B major),
 //! SS_PREVIEW_SELECT=9-12 selects bars, SS_PREVIEW_PICK=6 opens bar 6's chord
-//! picker, SS_PREVIEW_SIZE=720x640 sets the window size.
+//! picker, SS_PREVIEW_SIZE=720x640 sets the window size. SS_PREVIEW_AGREED=1
+//! or 0 ticks or clears the box in Mel's note without saving it.
 
 use eframe::egui;
 use seeing_sounds_plugin::analysis::Chord;
@@ -61,6 +62,13 @@ fn main() -> eframe::Result {
         let fb = (tab == "result").then(|| serde_json::from_str(SAMPLE_FEEDBACK).unwrap());
         s.show(Tab::Feedback, fb);
     }
+    match std::env::var("SS_PREVIEW_AGREED").as_deref() {
+        Ok("1") => s.preview_agreed(true),
+        Ok("0") => s.preview_agreed(false),
+        // Sample feedback only shows once the box is ticked.
+        _ if tab == "result" => s.preview_agreed(true),
+        _ => {}
+    }
     let mut ready = false;
     eframe::run_simple_native(
         "Seeing Sounds preview",
@@ -98,6 +106,7 @@ const SAMPLE_FEEDBACK: &str = r#"{
    "breakdown": [{"start": "0:00", "end": "0:32", "section": "Intro", "notes": "Sets the scene in four lines."}, {"start": "0:32", "end": "1:10", "section": "Hook", "notes": "Strong and repeatable."}],
    "standout_lines": [{"time": "0:48", "line": "[example line]", "why": "Vivid and specific."}]},
  "delivery": {"enunciation": "Clear in the verses; a few words blur in the ad-libs.", "flow": "Pocketed on the hi-hats, switches to triplets at 1:22.", "clarity_notes": [{"time": "1:41", "note": "The end of the line is swallowed by the 808."}]},
+ "suggestions": [{"kind": "emphasis", "time": "0:48", "idea": "Lean on the last word of the line; it is the one the hook pays off."}, {"kind": "timing", "time": "1:22", "idea": "Start the triplet run half a beat later so it lands with the snare."}, {"kind": "scheme", "time": "1:41", "idea": "The verse rhymes in pairs; an internal rhyme mid-line could tie the halves together."}],
  "mainstream": {"appeal": "High for melodic trap playlists.", "hook_strength": "The hook lands by the second listen.", "comparable_lanes": ["melodic trap", "dark R&B-leaning rap"], "playlist_fit": ["late-night rap", "workout"]},
  "mix": [{"area": "808 / low end", "time": "throughout", "note": "The 808 masks the kick around 50-60 Hz.", "fix": "Sidechain the 808 to the kick, or notch 55 Hz on the 808 by 2-3 dB."}],
  "next_steps": ["Carve space for the kick under the 808.", "Re-record the 1:41 line.", "Add one ear-candy moment before the last hook."],

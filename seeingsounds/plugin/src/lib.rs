@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 /// The tempo, key and chord math lives in `core/` so the sampler can share it.
 pub use seeing_sounds_core::analysis;
+pub mod consent;
 pub mod editor;
 pub mod live;
 pub mod feedback;
