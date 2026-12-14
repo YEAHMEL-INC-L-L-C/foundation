@@ -1,12 +1,32 @@
 // Detailed song feedback from the server's /api/feedback (Gemini, grounded in
 // the math engine's measurements). Shown only when the server says it's on.
+// Mel's creative-focus reminder sits above it, and the feedback stays locked
+// until the person ticks its box to agree to the current terms and policy.
 import { useEffect, useState } from 'react';
 import { MessageSquareText } from 'lucide-react';
+import CreativeFocusNotice from './CreativeFocusNotice.tsx';
+import { hasAgreed, setAgreed } from './consent.ts';
 
 interface Timed {
   time: string;
   note: string;
 }
+
+/** Quick writing ideas. Never finished lyrics: the artist writes every word. */
+export interface Suggestion {
+  kind: 'scheme' | 'wordplay' | 'timing' | 'emphasis' | 'conviction' | 'enunciation' | string;
+  time: string;
+  idea: string;
+}
+
+const KIND_LABEL: Record<string, string> = {
+  scheme: 'Scheme',
+  wordplay: 'Wordplay',
+  timing: 'Timing',
+  emphasis: 'Emphasis',
+  conviction: 'Conviction',
+  enunciation: 'Enunciation',
+};
 
 export interface Feedback {
   summary: string;
@@ -19,6 +39,8 @@ export interface Feedback {
   };
   delivery: { enunciation: string; flow: string; clarity_notes: Timed[] };
   mainstream: { appeal: string; hook_strength: string; comparable_lanes: string[]; playlist_fit: string[] };
+  /** Missing from servers older than the Dec 12, 2026 policy. */
+  suggestions?: Suggestion[];
   mix: { area: string; time: string; note: string; fix: string }[];
   next_steps: string[];
   measurement_notes: string;
@@ -64,6 +86,12 @@ export default function SongFeedback({ file, onSeek }: { file: File; onSeek: (se
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [agreed, setAgreedState] = useState(() => hasAgreed());
+
+  const agree = (value: boolean) => {
+    setAgreed(value);
+    setAgreedState(value);
+  };
 
   useEffect(() => {
     let live = true;
@@ -85,6 +113,7 @@ export default function SongFeedback({ file, onSeek }: { file: File; onSeek: (se
   if (!enabled) return null;
 
   const run = async () => {
+    if (!agreed) return;
     setBusy(true);
     setError(null);
     try {
@@ -109,7 +138,8 @@ export default function SongFeedback({ file, onSeek }: { file: File; onSeek: (se
       <div>
         <h2 className="font-display-wide text-xl">Detailed song feedback</h2>
         <p className="text-xs text-[#9a86c2]">
-          An AI listens to the song with the measurements above as facts: feeling, lyrics, delivery, mainstream appeal and mix.
+          An AI listens to the song with the measurements above as facts: feeling, lyrics, delivery, quick writing ideas, mainstream
+          appeal and mix.
           Your song is sent to Google&apos;s Gemini API for this and deleted from it afterwards. See the{' '}
           <a href="/privacy/" className="underline">
             privacy policy
@@ -117,6 +147,8 @@ export default function SongFeedback({ file, onSeek }: { file: File; onSeek: (se
           .
         </p>
       </div>
+
+      <CreativeFocusNotice agreed={agreed} onChange={agree} />
 
       {!feedback && (
         <div className="space-y-3">
@@ -136,17 +168,23 @@ export default function SongFeedback({ file, onSeek }: { file: File; onSeek: (se
           <button
             type="button"
             onClick={run}
-            disabled={busy}
-            className="inline-flex items-center gap-2 rounded-full bg-[#ff2d95] px-5 py-2 font-medium text-[#0f0724] disabled:opacity-60"
+            disabled={busy || !agreed}
+            aria-describedby={agreed ? undefined : 'feedback-needs-agreement'}
+            className="inline-flex items-center gap-2 rounded-full bg-[#ff2d95] px-5 py-2 font-medium text-[#0f0724] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <MessageSquareText className="h-4 w-4" />
             {busy ? 'Listening… this takes a minute or two' : 'Get detailed feedback'}
           </button>
+          {!agreed && (
+            <p id="feedback-needs-agreement" className="text-xs text-[#9a86c2]">
+              Tick the box in the yellow note to turn feedback on.
+            </p>
+          )}
           {error && <p className="text-sm text-[#ff4d6d]">{error}</p>}
         </div>
       )}
 
-      {feedback && (
+      {feedback && agreed && (
         <div className="space-y-4">
           <p className="text-base leading-relaxed">{feedback.summary}</p>
           <div className="grid gap-4 md:grid-cols-2">
@@ -196,6 +234,19 @@ export default function SongFeedback({ file, onSeek }: { file: File; onSeek: (se
               ))}
             </ul>
           </Block>
+
+          {feedback.suggestions && feedback.suggestions.length > 0 && (
+            <Block title="Quick writing ideas">
+              <p className="text-xs text-[#9a86c2]">Ideas, not lyrics. Every word is yours to write.</p>
+              <ul className="space-y-2">
+                {feedback.suggestions.map((g, i) => (
+                  <li key={i} className="text-sm">
+                    <span className="font-medium">{KIND_LABEL[g.kind] ?? g.kind}</span> <Stamp t={g.time} onSeek={onSeek} />: {g.idea}
+                  </li>
+                ))}
+              </ul>
+            </Block>
+          )}
 
           <Block title="Mix notes">
             <ul className="space-y-2">

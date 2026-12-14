@@ -5,6 +5,14 @@ without touching the server or the engines. The model listens to the song
 itself (uploaded through the Gemini Files API, then deleted) and gets the
 measured tempo, key, sections and energy as facts it must not contradict.
 
+Seeing Sounds' creative AI policy (Mel, Dec 12 and 14, 2026) is built into the
+instructions below: the model never writes the artist's lyrics word for word
+and never offers to change the artist's voice to sound like someone else. It
+may give quick suggestions (schemes, wordplay ideas, timing, emphasis,
+conviction, enunciation). Feedback is words only; AI-made audio, where offered,
+is a separate feature the artist turns on, labeled and approved by them. The
+artist has the final say.
+
 Configuration (environment):
   GEMINI_API_KEY   required; without it the feature reports itself off
   GEMINI_MODEL     model id, default below
@@ -31,7 +39,22 @@ Rules:
   never as claims that the song copies or sounds identical to anyone.
 - Mainstream appeal is an opinion with reasons, not a prediction of sales.
 - Be encouraging but direct; every weakness gets a concrete fix.
-- Write for the artist, in plain language."""
+- Write for the artist, in plain language.
+
+Creative line (Seeing Sounds policy, never cross it):
+- Never write lyrics for the artist: no new, finished or rewritten lines, bars,
+  hooks or verses, anywhere in your answer. Quoting their own words is fine.
+- Never suggest changing the artist's voice to sound like another person.
+  This feedback is words only: don't offer to make songs, beats or audio here.
+- Suggestions are quick pointers, one or two sentences each: rhyme or
+  structure schemes, wordplay directions (name the idea or the sound, at most a
+  word or two as an example, never a finished line), timing and pocket,
+  emphasis, conviction, and enunciation. Tie each one to a timestamp when you can.
+- The artist decides what they write, record, produce and release. Offer
+  ideas; never tell them what they must do."""
+
+# The kinds of quick suggestion the model may give (see the creative line above).
+SUGGESTION_KINDS = ("scheme", "wordplay", "timing", "emphasis", "conviction", "enunciation")
 
 FEEDBACK_SCHEMA = {
     "type": "object",
@@ -91,6 +114,19 @@ FEEDBACK_SCHEMA = {
             },
             "required": ["enunciation", "flow", "clarity_notes"],
         },
+        "suggestions": {
+            "type": "array",
+            "description": "Quick writing ideas, never finished lyrics. Three to eight, most useful first.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "kind": {"type": "string", "enum": list(SUGGESTION_KINDS)},
+                    "time": {"type": "string", "description": "m:ss, or 'throughout'"},
+                    "idea": {"type": "string", "description": "One or two sentences. No new or rewritten lyric lines."},
+                },
+                "required": ["kind", "time", "idea"],
+            },
+        },
         "mainstream": {
             "type": "object",
             "properties": {
@@ -117,7 +153,7 @@ FEEDBACK_SCHEMA = {
         "next_steps": {"type": "array", "items": {"type": "string"}, "description": "The three to five most valuable changes, in order."},
         "measurement_notes": {"type": "string", "description": "Anything heard that seems to disagree with the measurements; empty if none."},
     },
-    "required": ["summary", "feeling", "lyrics", "delivery", "mainstream", "mix", "next_steps", "measurement_notes"],
+    "required": ["summary", "feeling", "lyrics", "delivery", "suggestions", "mainstream", "mix", "next_steps", "measurement_notes"],
 }
 
 
