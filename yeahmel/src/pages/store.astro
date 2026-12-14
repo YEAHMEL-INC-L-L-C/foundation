@@ -1,0 +1,250 @@
+---
+// The !SeeingSounds beat store: every beat plays a tagged preview on a
+// scrubbable waveform while a canvas behind it moves to the sound. Buy opens
+// Payhip, loaded only on the first click. Everything it shows comes from
+// src/data/store.ts.
+import Base from '../layouts/Base.astro';
+import { wix } from '../data/site';
+import { BEATS, LEASE_FROM, BEAT_OF_THE_WEEK as BOTW, FREE_DOWNLOAD as FREE, PIXELS } from '../data/store';
+import type { StoreBeat } from '../data/store';
+
+const cover = (c: string) => (c.startsWith('http') ? c : wix(c, 600));
+const facts = (b: StoreBeat) => [b.bpm ? `${b.bpm} BPM` : '', b.key, b.mood].filter(Boolean);
+const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort();
+const moods = uniq(BEATS.map((b) => b.mood));
+const keys = uniq(BEATS.map((b) => b.key));
+const bpms = BEATS.flatMap((b) => (b.bpm ? [b.bpm] : []));
+const bpmLo = bpms.length ? Math.min(...bpms) : 0;
+const bpmHi = bpms.length ? Math.max(...bpms) : 0;
+const featured = BEATS.find((b) => b.slug === BOTW.slug);
+const buyable = BEATS.some((b) => b.payhip);
+
+// List every placeholder still empty in the build log, so nothing ships half-filled by surprise.
+const gaps = [
+  ...BEATS.flatMap((b) => {
+    const empty = (['bpm', 'key', 'mood', 'preview', 'payhip'] as const).filter((f) => !b[f]);
+    return empty.length ? [`${b.slug}: ${empty.join(', ')}`] : [];
+  }),
+  ...(BOTW.slug ? (['coupon', 'deal', 'endsAt'] as const).filter((f) => !BOTW[f]).map((f) => `BEAT_OF_THE_WEEK.${f}`) : ['BEAT_OF_THE_WEEK.slug']),
+  ...(BOTW.slug && !featured ? [`BEAT_OF_THE_WEEK.slug "${BOTW.slug}" matches no beat`] : []),
+  ...(['payhip', 'title'] as const).filter((f) => !FREE[f]).map((f) => `FREE_DOWNLOAD.${f}`),
+  ...(['meta', 'tiktok'] as const).filter((f) => !PIXELS[f]).map((f) => `PIXELS.${f}`),
+];
+if (gaps.length) console.warn(`[store] Still empty in src/data/store.ts:\n  ${gaps.join('\n  ')}`);
+---
+<Base title="!SeeingSounds | YeahMel beat store" description={`Beats by YeahMel you can see: press play and the page moves to the sound. Tempo, key and mood on every beat. Leases from $${LEASE_FROM}.`}>
+  <Fragment slot="head">
+    {!buyable && <meta name="robots" content="noindex" />}
+    {PIXELS.meta && (
+      <script is:inline define:vars={{ id: PIXELS.meta }}>
+        !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+        fbq('init', id); fbq('track', 'PageView');
+      </script>
+    )}
+    {PIXELS.tiktok && (
+      <script is:inline define:vars={{ id: PIXELS.tiktok }}>
+        !function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e};ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=d.createElement("script");n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=d.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};ttq.load(id);ttq.page()}(window,document,'ttq');
+      </script>
+    )}
+  </Fragment>
+
+  {featured && (
+    <section class="band botw" aria-labelledby="botw-title">
+      <div class="wrap hero" data-player data-slug={featured.slug} data-title={featured.title} data-preview={featured.preview}>
+        <canvas class="viz" aria-hidden="true"></canvas>
+        <div class="art">
+          <img src={cover(featured.cover)} alt={`${featured.title} cover art`} width="600" height="600" />
+          {featured.preview && <button class="play" type="button" aria-pressed="false" aria-label={`Play ${featured.title} preview`}></button>}
+        </div>
+        <div class="copy">
+          <p class="eyebrow">Beat of the Week</p>
+          <h1 class="display" id="botw-title">{featured.title}</h1>
+          <p class="facts">{facts(featured).map((f) => <span>{f}</span>)}</p>
+          {BOTW.deal && <p class="deal">{BOTW.deal}</p>}
+          {BOTW.endsAt && (
+            <p class="countdown" data-ends={BOTW.endsAt} aria-live="off">
+              <span class="faint">Ends in</span> <b data-left>&nbsp;</b>
+            </p>
+          )}
+          {BOTW.coupon && (
+            <p class="coupon" data-deal>
+              <span class="faint">Code at checkout</span>
+              <button class="code" type="button" data-copy={BOTW.coupon} aria-label={`Copy code ${BOTW.coupon}`}>{BOTW.coupon}</button>
+            </p>
+          )}
+          {featured.preview ? <div class="wave" aria-label={`${featured.title} waveform: click or drag to move through the preview`}></div> : <p class="soon">Preview coming soon</p>}
+          <div class="row">
+            <span class="from">Leases from <b>${LEASE_FROM}</b></span>
+            {featured.payhip
+              ? <a class="btn primary buy payhip-buy-button" href={`https://payhip.com/b/${featured.payhip}`} data-product={featured.payhip} data-theme="none" data-method="overlay" data-coupon={BOTW.coupon || undefined}>Buy {featured.title}</a>
+              : <span class="btn buy" aria-disabled="true">Soon</span>}
+          </div>
+          <p class="note" role="status"></p>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class="band" aria-labelledby="store-title">
+    <div class="wrap">
+      <p class="eyebrow">!SeeingSounds</p>
+      {featured
+        ? <h2 class="display" id="store-title"><span class="shine">Every beat</span> <span class="serif hot">moves</span></h2>
+        : <h1 class="display" id="store-title"><span class="shine">Beats</span> <span class="serif hot">you can see</span></h1>}
+      <p class="lede">Press play and watch the page move to the sound. Tempo, key and mood on every beat; one preview plays at a time. Leases from ${LEASE_FROM}.</p>
+
+      <form class="filters" aria-label="Filter beats" hidden={!moods.length && !keys.length && !bpms.length}>
+        {moods.length > 0 && (
+          <label>Mood <select name="mood"><option value="">Any</option>{moods.map((m) => <option>{m}</option>)}</select></label>
+        )}
+        {keys.length > 0 && (
+          <label>Key <select name="key"><option value="">Any</option>{keys.map((k) => <option>{k}</option>)}</select></label>
+        )}
+        {bpms.length > 0 && (
+          <fieldset class="bpm">
+            <legend>BPM</legend>
+            <input name="lo" type="number" inputmode="numeric" min="40" max="220" value={bpmLo} aria-label="Lowest BPM" />
+            <span aria-hidden="true">to</span>
+            <input name="hi" type="number" inputmode="numeric" min="40" max="220" value={bpmHi} aria-label="Highest BPM" />
+          </fieldset>
+        )}
+        <button class="btn reset" type="reset">Reset</button>
+        <output class="count faint" aria-live="polite">{BEATS.length} beats</output>
+      </form>
+
+      <div class="grid beats">
+        {BEATS.map((b) => (
+          <article class="card beat" id={b.slug} data-player data-slug={b.slug} data-title={b.title} data-preview={b.preview} data-mood={b.mood} data-key={b.key} data-bpm={b.bpm ?? ''}>
+            <canvas class="viz" aria-hidden="true"></canvas>
+            <div class="art">
+              <img class="cover" src={cover(b.cover)} alt={`${b.title} cover art`} width="600" height="600" loading="lazy" />
+              {b.preview && <button class="play" type="button" aria-pressed="false" aria-label={`Play ${b.title} preview`}></button>}
+            </div>
+            <h3>{b.title}</h3>
+            <p class="facts">{facts(b).map((f) => <span>{f}</span>)}</p>
+            {b.preview ? <div class="wave" aria-label={`${b.title} waveform: click or drag to move through the preview`}></div> : <p class="soon">Preview coming soon</p>}
+            <div class="row">
+              <span class="from">Leases from <b>${LEASE_FROM}</b></span>
+              {b.payhip
+                ? <a class="btn primary buy payhip-buy-button" href={`https://payhip.com/b/${b.payhip}`} data-product={b.payhip} data-theme="none" data-method="overlay">Buy</a>
+                : <span class="btn buy" aria-disabled="true">Soon</span>}
+            </div>
+          </article>
+        ))}
+      </div>
+      <p class="empty" hidden>No beats match. <button class="link" type="button" data-reset>Clear the filters</button></p>
+      <p class="faint" style="margin-top:22px">Checkout and downloads by Payhip. Every lease is non-exclusive; <a href="/licenses">read what each lease allows</a>. Want a beat to yourself? <a href="/work-with-me">Ask about exclusives</a>.</p>
+    </div>
+  </section>
+
+  {FREE.payhip && FREE.title && (
+    <section class="band alt" aria-labelledby="free-title">
+      <div class="wrap free" data-player data-slug="free" data-title={FREE.title} data-preview={FREE.preview}>
+        <canvas class="viz" aria-hidden="true"></canvas>
+        <div>
+          <p class="eyebrow">Free download</p>
+          <h2 class="display" id="free-title">{FREE.title}</h2>
+          <p class="lede">Yours free for an email. You'll hear about the next drop before anyone else.</p>
+          {FREE.preview && (
+            <div class="free-player">
+              <button class="play" type="button" aria-pressed="false" aria-label={`Play ${FREE.title} preview`}></button>
+              <div class="wave" aria-label={`${FREE.title} waveform`}></div>
+            </div>
+          )}
+          <div class="btns"><a class="btn primary payhip-buy-button" href={`https://payhip.com/b/${FREE.payhip}`} data-product={FREE.payhip} data-theme="none" data-method="overlay" data-free>Get it free</a></div>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <div class="buybar" hidden>
+    <button class="bb-play" type="button" aria-pressed="false" aria-label="Pause preview"></button>
+    <div class="bb-text"><b class="bb-title"></b><span>Leases from ${LEASE_FROM}</span></div>
+    <button class="btn primary bb-buy" type="button">Buy</button>
+  </div>
+</Base>
+
+<script src="../scripts/store.ts"></script>
+
+<style>
+  [data-player] { position: relative; isolation: isolate; }
+  .viz { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; border-radius: inherit; }
+  .art { position: relative; border-radius: 14px; overflow: hidden; }
+  .art img { width: 100%; aspect-ratio: 1; object-fit: cover; margin: 0; transform: scale(calc(1 + var(--kick, 0) * 0.04)); transition: transform 0.08s linear; }
+  .play { position: absolute; inset: auto 12px 12px auto; width: 56px; height: 56px; border-radius: 50%; border: 0; cursor: pointer; background: var(--grad); box-shadow: 0 8px 28px -6px rgba(251, 4, 110, 0.9); display: grid; place-items: center; transition: transform 0.25s var(--ease); }
+  .play::before, .bb-play::before { content: ''; width: 0; height: 0; margin-left: 4px; border-style: solid; border-width: 10px 0 10px 16px; border-color: transparent transparent transparent #fff; }
+  .play[aria-pressed='true']::before, .bb-play[aria-pressed='true']::before { margin: 0; width: 14px; height: 18px; border: 0; border-inline: 5px solid #fff; }
+  .play:hover { transform: scale(1.08); }
+  .play:focus-visible, .bb-play:focus-visible, .code:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--hot); outline-offset: 3px; }
+  .play[data-busy]::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid transparent; border-top-color: #fff; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; min-height: 26px; }
+  .facts span { font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--muted); background: rgba(5, 3, 4, 0.45); }
+  .wave { height: 56px; cursor: pointer; border-radius: 8px; }
+  .wave[data-error] { cursor: default; display: grid; place-items: center; border: 1px dashed var(--line); }
+  .wave[data-error]::after { content: 'Preview unavailable right now'; font-size: 14px; color: var(--faint); }
+  .buy[aria-busy='true'] { cursor: progress; opacity: 0.8; }
+  .soon { height: 56px; margin: 0; display: grid; place-items: center; font-size: 14px; color: var(--faint); border: 1px dashed var(--line); border-radius: 10px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+  .from { font-size: 14px; color: var(--muted); }
+  .from b { color: var(--ink); font-stretch: 125%; font-size: 18px; }
+  .buy { min-height: 44px; padding: 8px 22px; }
+
+  /* Beat of the Week */
+  .botw { padding-bottom: clamp(24px, 4vw, 48px); }
+  .hero { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(24px, 5vw, 60px); align-items: center; padding-block: 28px; }
+  /* Full-bleed behind the hero and free download, faded out at top and bottom so it has no edges. */
+  .hero .viz, .free .viz { inset: -60px auto; left: 50%; width: 100vw; height: calc(100% + 120px); margin-left: -50vw; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+  .hero .art { border-radius: 20px; box-shadow: 0 30px 90px -30px rgba(251, 4, 110, calc(0.5 + var(--kick, 0) * 0.5)); }
+  .hero .play { width: 72px; height: 72px; }
+  .hero h1.display { font-size: clamp(40px, 6vw, 76px); }
+  .deal { font-size: clamp(20px, 2.4vw, 28px); font-weight: 800; font-stretch: 112%; margin: 6px 0 8px; }
+  .countdown { margin: 0 0 10px; font-variant-numeric: tabular-nums; }
+  .countdown b { font-size: 22px; font-stretch: 112%; margin-left: 6px; }
+  .coupon { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; }
+  .code { font: inherit; font-weight: 800; letter-spacing: 0.12em; color: #fff; background: rgba(251, 4, 110, 0.16); border: 1px dashed var(--pink); border-radius: 10px; padding: 6px 14px; cursor: copy; }
+  .code[data-copied]::after { content: ' ✓ copied'; letter-spacing: 0; font-weight: 600; color: var(--muted); }
+  .note { min-height: 1.6em; margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+  .hero .wave, .hero .soon { margin-top: 6px; }
+  @media (max-width: 760px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 20px; } .hero .art { width: min(62vw, 300px); justify-self: center; } }
+
+  /* Filters */
+  .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 18px; margin: 34px 0 22px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+  .filters label, .bpm { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: 0.04em; }
+  .bpm { grid-template-columns: auto auto auto; align-items: center; gap: 4px 8px; border: 0; padding: 0; margin: 0; }
+  .bpm legend { padding: 0; margin-bottom: 4px; }
+  .filters select, .filters input { font: inherit; font-size: 15px; color: var(--ink); background: #12070c; border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 10px; min-height: 42px; }
+  .filters input { width: 5.2em; }
+  .filters .reset { min-height: 42px; padding: 6px 16px; font-size: 14px; }
+  .count { margin-left: auto; align-self: center; }
+  .empty { margin: 18px 0 0; color: var(--muted); }
+  .link { font: inherit; color: var(--hot); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+
+  /* Beat cards */
+  .beats { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .beat { padding: 16px; overflow: hidden; background: rgba(22, 12, 16, 0.55); }
+  .beat h3 { margin-top: 14px; font-size: 21px; font-stretch: 112%; }
+  .beat[data-playing] { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink), 0 24px 70px -24px rgba(251, 4, 110, calc(0.55 + var(--kick, 0) * 0.45)); }
+  .beat:target, .beat[data-spot] { border-color: var(--hot); }
+  .beat[hidden] { display: none; }
+
+  /* Free download */
+  .free { max-width: 760px; }
+  .free-player { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; align-items: center; margin-top: 24px; }
+  .free-player .play { position: static; }
+
+  /* Sticky buy bar: phones only, once a preview has played. */
+  .buybar { position: fixed; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 30; display: none; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 10px 10px 12px; border-radius: 18px; border: 1px solid var(--line-2); background: rgba(10, 4, 7, 0.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 -10px 40px -18px rgba(251, 4, 110, calc(0.5 + var(--kick, 0) * 0.5)); }
+  .bb-play { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--grad); display: grid; place-items: center; cursor: pointer; }
+  .bb-play::before { border-width: 8px 0 8px 13px; }
+  .bb-play[aria-pressed='true']::before { width: 12px; height: 15px; border-inline-width: 4px; }
+  .bb-text { display: grid; line-height: 1.25; }
+  .bb-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bb-text span { font-size: 13px; color: var(--muted); }
+  .bb-buy { min-height: 44px; padding: 8px 20px; }
+  @media (max-width: 760px) {
+    .buybar:not([hidden]) { display: grid; }
+    :global(body:has(.buybar:not([hidden]))) { padding-bottom: 84px; }
+    .count { margin-left: 0; width: 100%; }
+  }
+</style>
