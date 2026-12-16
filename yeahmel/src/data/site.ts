@@ -20,7 +20,7 @@ export const STORE = `${APP}/api`;
  * `status: 'soon'` shows a "Coming soon" tag on the card.
  */
 export const UNIVERSE = [
-  { id: 'beats', name: 'Beats', tagline: 'Finished beats, produced by YeahMel', text: 'Every beat made start to finish by me. Preview it, pick a license, record tonight.', href: 'https://beats.yeahmel.com/store.html', cta: 'Shop beats', color: 'var(--red)', status: 'live' },
+  { id: 'beats', name: 'Beats', tagline: 'Finished beats, produced by YeahMel', text: 'Every beat made start to finish by me. Preview it, pick a license, record tonight.', href: 'https://beats.yeahmel.com/', cta: 'Shop beats', color: 'var(--red)', status: 'live' },
   { id: 'cheatcodes', name: 'CHEATCODES', tagline: 'Sound kits, samples & loops', text: 'Drums, 808s, one-shots and loops so hard it feels like cheating. It isn’t.', href: 'https://beats.yeahmel.com/cheatcodes.html', cta: 'Get CHEATCODES', color: '#8b3dff', status: 'live' },
   { id: 'app', name: 'Seeing Sounds', tagline: 'Hear it in Transcend. See it in Infinity.', text: 'Transcend to record and make the music. Infinity to turn it into visuals and lyric videos.', href: APP, cta: 'Launch the app', color: 'var(--hot)', status: 'live' },
   { id: 'shop', name: 'Shop', tagline: 'Albums, vinyl, CDs & exclusives', text: 'Own the music: albums, physical copies and exclusive drops you won’t find on streaming.', href: 'https://yeahmel.bandcamp.com/', cta: 'Visit the shop', color: 'var(--amber)', status: 'live' },
