@@ -1,0 +1,96 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { SITE } from '../data/site';
+
+const items = [
+  {
+    title: "Transcend (Limited Edition CD)",
+    category: "CD",
+    price: "$15.00",
+    status: "Made to Order",
+    desc: "Full jewel case CD with original artwork and exclusive liner notes.",
+    link: "https://yeahmel.bandcamp.com",
+    action: "Order on Bandcamp"
+  },
+  {
+    title: "Infinity (Collector's Vinyl)",
+    category: "Vinyl",
+    price: "$35.00",
+    status: "Pre-Order / Bandcamp",
+    desc: "12\" heavyweight neon pink vinyl. Includes digital download.",
+    link: "https://yeahmel.bandcamp.com",
+    action: "Order on Bandcamp"
+  },
+  {
+    title: "Official YeahMel Heavy Tee",
+    category: "Merch",
+    price: "$32.00",
+    status: "Printful Direct",
+    desc: "Vice City neon logo on vintage washed black cotton.",
+    link: "/merch",
+    action: "View Merch"
+  },
+  {
+    title: "Sound Kits & Sample Packs",
+    category: "Digital",
+    price: "From $20.00",
+    status: "Instant Delivery",
+    desc: "Raw stems, loops, and drum one-shots direct from the vault.",
+    link: "/cheatcodes",
+    action: "Get CHEATCODES"
+  }
+];
+---
+
+<Layout title={`Shop | ${SITE.title}`} description="Official YeahMel physical music, vinyl, CDs, and exclusive releases.">
+  <main class="min-h-screen bg-[#0a0a0c] text-white px-4 py-16 max-w-6xl mx-auto">
+    <div class="text-center mb-16">
+      <p class="text-[#ff2a5f] text-xs font-mono tracking-widest uppercase mb-2">// PHYSICALS & EXCLUSIVES</p>
+      <h1 class="text-4xl md:text-5xl font-black tracking-tight text-white drop-shadow-[0_0_20px_rgba(255,42,95,0.4)]">
+        YEAHMEL VAULT
+      </h1>
+      <p class="text-gray-400 mt-3 text-sm max-w-md mx-auto">
+        Made-to-order CDs, collector vinyl, and apparel. Fulfilled directly via Bandcamp & Printful.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {items.map((item) => (
+        <div class="border border-white/10 bg-white/[0.02] p-6 rounded-lg backdrop-blur-sm flex flex-col justify-between hover:border-[#ff2a5f]/50 transition-all">
+          <div>
+            <div class="flex justify-between items-start mb-4">
+              <span class="text-xs font-mono px-2 py-0.5 rounded bg-white/5 text-[#00f0ff] border border-[#00f0ff]/20">
+                {item.category}
+              </span>
+              <span class="text-sm font-mono text-gray-400">{item.status}</span>
+            </div>
+            <h2 class="text-xl font-bold text-white mb-1">{item.title}</h2>
+            <p class="text-2xl font-black text-[#ff2a5f] font-mono mb-3">{item.price}</p>
+            <p class="text-sm text-gray-300 mb-6">{item.desc}</p>
+          </div>
+
+          <a
+            href={item.link}
+            target={item.link.startsWith("http") ? "_blank" : "_self"}
+            rel={item.link.startsWith("http") ? "noopener noreferrer" : ""}
+            class="w-full text-center py-3 bg-white/10 hover:bg-[#ff2a5f] text-white font-mono text-xs uppercase tracking-wider rounded transition-colors"
+          >
+            {item.action} &rarr;
+          </a>
+        </div>
+      ))}
+    </div>
+
+    <div class="mt-16 text-center border-t border-white/10 pt-10">
+      <p class="text-xs text-gray-400 uppercase tracking-widest font-mono mb-2">Want full discography downloads?</p>
+      <a
+        href="https://yeahmel.bandcamp.com"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-block text-[#00f0ff] hover:text-white font-mono text-sm underline underline-offset-4"
+      >
+        Visit yeahmel.bandcamp.com &rarr;
+      </a>
+    </div>
+  </main>
+</Layout>
