@@ -35,6 +35,14 @@ export const SOCIALS = [
   { label: 'LinkedIn', href: 'https://www.linkedin.com/in/yeahmel/' },
 ];
 
+/** The Seeing Sounds trailer, on Wix's media servers. The section stays hidden until both videos are set. */
+export const TRAILER = {
+  vertical: '',
+  verticalPoster: '',
+  wide: '',
+  widePoster: '',
+};
+
 export const LOGO = 'c4e6f7_17d246214e9340d8ba10fd8d7bf62cc0~mv2.png';
 
 export const RELEASES = [

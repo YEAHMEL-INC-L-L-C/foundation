@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Visualizer from '../components/Visualizer.astro';
+import Trailer from '../components/Trailer.astro';
 import { getCollection } from 'astro:content';
 import { wix, APP, PLUGIN, RELEASES, COMMUNITY, SOCIALS } from '../data/site';
 
@@ -34,6 +35,8 @@ const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'n
       ))}
     </div>
   </div>
+
+  <Trailer />
 
   <section class="band alt">
     <div class="wrap split quote-row">
