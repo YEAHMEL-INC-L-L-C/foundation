@@ -1,0 +1,75 @@
+---
+// The Seeing Sounds trailer: 9:16 on phones, 16:9 on wider screens. The video
+// files live on Wix's media servers like the site's images (no music in the repo).
+// It plays muted and looping while on screen; "Sound on" unmutes it.
+import { APP, TRAILER } from '../data/site';
+---
+{TRAILER.vertical && TRAILER.wide && (
+<section class="band trailer" aria-labelledby="trailer-title">
+  <div class="wrap">
+    <div class="head-row">
+      <div>
+        <p class="eyebrow">The Seeing Sounds trailer</p>
+        <h2 id="trailer-title" class="display">Hear it in Transcend. <span class="hot">See it in Infinity.</span></h2>
+      </div>
+      <a class="btn primary" href={APP} data-burst>Try Seeing Sounds</a>
+    </div>
+    <div class="frame">
+      <video
+        class="tv"
+        playsinline
+        muted
+        loop
+        preload="none"
+        aria-label="Seeing Sounds trailer: making a beat, recording, editing lyrics and building a visual"
+        data-vertical={TRAILER.vertical}
+        data-vertical-poster={TRAILER.verticalPoster}
+        data-wide={TRAILER.wide}
+        data-wide-poster={TRAILER.widePoster}
+      ></video>
+      <button class="sound" type="button" aria-pressed="false">Sound on</button>
+    </div>
+  </div>
+</section>
+)}
+
+<script>
+  const video = document.querySelector<HTMLVideoElement>('.trailer .tv');
+  const button = document.querySelector<HTMLButtonElement>('.trailer .sound');
+  if (video && button) {
+    const narrow = window.matchMedia('(max-width: 760px)');
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const pick = () => {
+      const tall = narrow.matches;
+      const src = (tall ? video.dataset.vertical : video.dataset.wide) || '';
+      const poster = (tall ? video.dataset.verticalPoster : video.dataset.widePoster) || '';
+      video.classList.toggle('tall', tall);
+      if (poster) video.poster = poster;
+      if (src && video.getAttribute('src') !== src) { video.src = src; video.load(); }
+    };
+    pick();
+    narrow.addEventListener('change', pick);
+    if (still.matches) video.controls = true;
+    let seen = false;
+    new IntersectionObserver(([entry]) => {
+      seen = entry.isIntersecting;
+      if (seen && !still.matches) video.play().catch(() => {});
+      else if (!seen) video.pause();
+    }, { threshold: 0.35 }).observe(video);
+    button.addEventListener('click', () => {
+      video.muted = !video.muted;
+      button.setAttribute('aria-pressed', String(!video.muted));
+      button.textContent = video.muted ? 'Sound on' : 'Sound off';
+      if (!video.muted) video.play().catch(() => {});
+    });
+  }
+</script>
+
+<style>
+  .frame { position: relative; margin-top: 8px; display: flex; justify-content: center; }
+  .tv { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 20px; border: 1px solid var(--line-2); background: #050003; box-shadow: 0 0 0 1px rgba(255, 62, 165, 0.15), 0 0 60px rgba(255, 62, 165, 0.18), 0 0 120px rgba(0, 229, 255, 0.08); object-fit: cover; }
+  .tv.tall { width: auto; height: min(78vh, 720px); max-width: 100%; aspect-ratio: 9 / 16; }
+  .sound { position: absolute; right: 14px; bottom: 14px; min-height: 44px; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(5, 3, 4, 0.75); color: var(--ink); font: inherit; font-weight: 650; cursor: pointer; backdrop-filter: blur(6px); }
+  .sound:hover, .sound:focus-visible { border-color: var(--pink); background: rgba(251, 4, 110, 0.25); }
+  .sound[aria-pressed='true'] { background: var(--grad); border-color: transparent; }
+</style>
