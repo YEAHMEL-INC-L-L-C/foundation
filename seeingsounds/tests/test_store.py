@@ -86,6 +86,23 @@ def test_zeal_join_saves_and_rejects_bad_email(client, monkeypatch):
     assert len(saved) == 1
 
 
+def test_cheatcodes_join_saves_to_its_own_list(client, monkeypatch):
+    saved = []
+    monkeypatch.setattr(store, "save_signup", saved.append)
+    monkeypatch.setattr(store, "media_bucket", lambda: "bucket")
+    r = client.post("/api/cheatcodes/join", data={"email": "producer@example.com"})
+    assert r.status_code == 303 and r.headers["location"].endswith("cheatcodes.html?joined=1#waitlist")
+    assert saved[0] == {"list": "cheatcodes", "email": "producer@example.com", "at": saved[0]["at"]}
+    assert "joined=email" in client.post("/api/cheatcodes/join", data={"email": "nope"}).headers["location"]
+    client.post("/api/cheatcodes/join", data={"email": "bot@example.com", "website": "spam"})
+    assert len(saved) == 1
+
+
+def test_signup_lists_are_fixed():
+    with pytest.raises(ValueError):
+        store.save_signup({"list": "../secrets", "email": "x@example.com"})
+
+
 def test_stripe_form_encoding():
     flat = dict(store._flatten({"line_items": [{"quantity": 1, "price_data": {"unit_amount": 3000}}], "x": True}))
     assert flat == {"line_items[0][quantity]": "1", "line_items[0][price_data][unit_amount]": "3000", "x": "true"}
