@@ -151,7 +151,9 @@ def _take_feedback_slot():
 
 @app.get("/api/feedback/status")
 def feedback_status():
-    return {"enabled": ai_provider.configured(), "model": ai_provider.model_name() if ai_provider.configured() else None,
+    on = ai_provider.configured()
+    return {"enabled": on, "model": ai_provider.model_name() if on else None,
+            "provider": ai_provider.provider(), "hears_audio": ai_provider.hears_audio(),
             "max_seconds": FEEDBACK_MAX_SECONDS}
 
 
@@ -193,7 +195,8 @@ async def feedback(request: Request):
             )
         except ai_provider.FeedbackUnavailable as exc:
             return _error(502, str(exc))
-    return {"feedback": result, "measured": facts, "model": ai_provider.model_name()}
+    return {"feedback": result, "measured": facts, "model": ai_provider.model_name(),
+            "provider": ai_provider.provider(), "hears_audio": ai_provider.hears_audio()}
 
 
 ART_EXTENSIONS = {".png", ".webp", ".jpg", ".jpeg"}
