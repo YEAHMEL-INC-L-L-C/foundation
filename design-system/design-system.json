@@ -1,0 +1,87 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-15T09:52:00Z"
+ },
+ "title": "YeahMel",
+ "namespace": "YeahMel",
+ "libraries": [],
+ "sections": {},
+ "groups": [
+  "Logos",
+  "Images"
+ ],
+ "assetGroups": {
+  "Logos": {
+   "name": "Logos",
+   "tile": "m",
+   "order": [
+    "ss-mark-glass.png",
+    "ss-mark-tile.png",
+    "ss-mark-flat.png",
+    "zeal-mark.png",
+    "yeahmel-favicon.png"
+   ],
+   "files": {
+    "ss-mark-glass.png": {
+     "name": "ss-mark-glass.png",
+     "blob": "1e66f1e42022a446a8026d5795cd7485",
+     "size": 250127,
+     "type": "image/png"
+    },
+    "ss-mark-tile.png": {
+     "name": "ss-mark-tile.png",
+     "blob": "187c95a9e3f41ad9dd52695e340651e2",
+     "size": 62614,
+     "type": "image/png"
+    },
+    "ss-mark-flat.png": {
+     "name": "ss-mark-flat.png",
+     "blob": "0bac550356fd9e7ab188273448edf21c",
+     "size": 181346,
+     "type": "image/png"
+    },
+    "zeal-mark.png": {
+     "name": "zeal-mark.png",
+     "blob": "b2df407bb9020f242e97e9a41478c57d",
+     "size": 12051,
+     "type": "image/png"
+    },
+    "yeahmel-favicon.png": {
+     "name": "yeahmel-favicon.png",
+     "blob": "97844fd3b20549ac5e9ae318c2ba434f",
+     "size": 6771,
+     "type": "image/png"
+    }
+   }
+  },
+  "Images": {
+   "name": "Images",
+   "tile": "l",
+   "order": [
+    "seeing-sounds-og.jpg"
+   ],
+   "files": {
+    "seeing-sounds-og.jpg": {
+     "name": "seeing-sounds-og.jpg",
+     "blob": "ae680474c928a3cf0fad7ce2b8d0de3c",
+     "size": 55825,
+     "type": "image/jpeg"
+    }
+   }
+  }
+ },
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "YeahMel",
+  "at": "2026-12-15T10:02:00Z",
+  "via": "GitHub \u00b7 YEAHMEL-INC-L-L-C/foundation@98ff660 + beats@750b854",
+  "note": "Added 7 static components (Button, Chip, Card, Tag, Note, BeatRow, FocusNotice) and bundle.css"
+ }
+}
