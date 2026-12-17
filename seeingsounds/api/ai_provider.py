@@ -1,4 +1,4 @@
-"""Detailed song feedback from Gemini, grounded in the math engine's numbers.
+"""Detailed song feedback from Gemini or Claude, grounded in the math engine's numbers.
 
 Everything that talks to the AI model lives here, so the provider can change
 without touching the server or the engines. The model listens to the song
@@ -13,15 +13,41 @@ conviction, enunciation). Feedback is words only; AI-made audio, where offered,
 is a separate feature the artist turns on, labeled and approved by them. The
 artist has the final say.
 
+Two providers, picked by AI_PROVIDER:
+  gemini  listens to the song itself (Gemini Files API), plus the measurements.
+  claude  Claude on Google Cloud (Anthropic managed), billed through the Google
+          Cloud project. Claude reads the measurements, title, lyrics and
+          notes but does not hear the audio, so delivery and clarity notes say
+          so instead of guessing.
+
 Configuration (environment):
-  GEMINI_API_KEY   required; without it the feature reports itself off
-  GEMINI_MODEL     model id, default below
+  AI_PROVIDER      "gemini", "claude" or "auto" (default): auto uses Gemini when
+                   its key is set, otherwise Claude when it is set up
+  GEMINI_API_KEY   turns Gemini on
+  GEMINI_MODEL     Gemini model id, default below
+  ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID   turns Claude on (starts with wrkspc_)
+  ANTHROPIC_GOOGLE_CLOUD_PROJECT        Google Cloud project (falls back to
+                   GOOGLE_CLOUD_PROJECT, then the service's own project)
+  CLAUDE_MODEL     Claude model id, default below
+Claude signs in with the server's Google credentials (on Cloud Run, the
+service account; it needs roles/claude.user). There is no API key.
 """
 import json
 import os
 import time
 
 DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_CLAUDE_MODEL = "claude-sonnet-5-5"
+
+CLAUDE_TEXT_ONLY = """
+You are reading this song, not hearing it: you get the measurements, the title,
+the artist's lyrics and notes, but no audio. Never describe how anything sounds
+as if you heard it. For delivery.enunciation and delivery.flow, say plainly
+that they need a listen and give what you can from the lyrics on the page
+(syllable density, where the rhymes land against the measured bars). Leave
+delivery.clarity_notes empty. Base mix notes only on the measurements (energy,
+brightness, density by section) and say so. If no lyrics were given, say that
+lyric feedback needs the lyrics pasted in."""
 
 SYSTEM_INSTRUCTION = """You are a senior A&R and mix engineer giving an independent artist detailed,
 honest, useful feedback on one of their songs. You are listening to the actual
@@ -161,12 +187,41 @@ class FeedbackUnavailable(RuntimeError):
     """The feature is off (no key) or the provider failed; the message is safe to show."""
 
 
-def configured() -> bool:
+def _gemini_ready() -> bool:
     return bool(os.environ.get("GEMINI_API_KEY"))
 
 
+def _claude_ready() -> bool:
+    return bool(os.environ.get("ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID"))
+
+
+def provider() -> str | None:
+    """Which model answers: "gemini", "claude", or None when neither is set up."""
+    choice = (os.environ.get("AI_PROVIDER") or "auto").strip().lower()
+    if choice == "gemini":
+        return "gemini" if _gemini_ready() else None
+    if choice == "claude":
+        return "claude" if _claude_ready() else None
+    if _gemini_ready():
+        return "gemini"
+    if _claude_ready():
+        return "claude"
+    return None
+
+
+def configured() -> bool:
+    return provider() is not None
+
+
 def model_name() -> str:
+    if provider() == "claude":
+        return os.environ.get("CLAUDE_MODEL") or DEFAULT_CLAUDE_MODEL
     return os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL
+
+
+def hears_audio() -> bool:
+    """Gemini listens to the song; Claude works from the measurements and text."""
+    return provider() == "gemini"
 
 
 def _mmss(sec) -> str:
@@ -216,9 +271,46 @@ def build_prompt(facts: dict, title: str, lyrics: str, notes: str) -> str:
 
 
 def song_feedback(audio_path: str, mime_type: str, facts: dict, title: str = "", lyrics: str = "", notes: str = "") -> dict:
-    """Upload the audio, ask the model, delete the upload, return the parsed feedback."""
-    if not configured():
+    """Ask the configured model for feedback and return it as a FEEDBACK_SCHEMA dict."""
+    which = provider()
+    if which is None:
         raise FeedbackUnavailable("Song feedback isn't turned on for this server yet.")
+    if which == "claude":
+        return _claude_feedback(facts, title, lyrics, notes)
+    return _gemini_feedback(audio_path, mime_type, facts, title, lyrics, notes)
+
+
+def _claude_feedback(facts: dict, title: str, lyrics: str, notes: str) -> dict:
+    """Claude on Google Cloud (Anthropic managed). Text only: the audio stays on the server.
+
+    The answer comes back through a forced tool call whose input schema is
+    FEEDBACK_SCHEMA, so it has the same shape as Gemini's.
+    """
+    try:
+        from anthropic import AnthropicGoogleCloud
+    except ImportError as exc:
+        raise FeedbackUnavailable("Claude isn't installed on this server.") from exc
+    try:
+        client = AnthropicGoogleCloud(project=os.environ.get("ANTHROPIC_GOOGLE_CLOUD_PROJECT") or os.environ.get("GOOGLE_CLOUD_PROJECT") or None)
+        res = client.messages.create(
+            model=model_name(),
+            max_tokens=8000,
+            temperature=0.6,
+            system=SYSTEM_INSTRUCTION.replace("You are listening to the actual\naudio. ", "") + "\n" + CLAUDE_TEXT_ONLY,
+            tools=[{"name": "song_feedback", "description": "Return the detailed feedback for this song.", "input_schema": FEEDBACK_SCHEMA}],
+            tool_choice={"type": "tool", "name": "song_feedback"},
+            messages=[{"role": "user", "content": build_prompt(facts, title, lyrics, notes)}],
+        )
+    except Exception as exc:  # credentials, permissions, quota, network, model errors
+        raise FeedbackUnavailable(f"The AI service failed: {type(exc).__name__}.") from exc
+    for block in res.content:
+        if getattr(block, "type", None) == "tool_use" and isinstance(block.input, dict):
+            return block.input
+    raise FeedbackUnavailable("The AI service returned an unreadable answer; try again.")
+
+
+def _gemini_feedback(audio_path: str, mime_type: str, facts: dict, title: str, lyrics: str, notes: str) -> dict:
+    """Upload the audio, ask Gemini, delete the upload, return the parsed feedback."""
     from google import genai
     from google.genai import types
 
