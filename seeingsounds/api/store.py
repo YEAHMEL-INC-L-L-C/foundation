@@ -10,11 +10,13 @@ form, so a buyer can't change what they pay.
 - GET  /store/thanks?session_id=...                    -> thank-you page with downloads
 - GET  /api/store/download?session_id=...&file=...     -> the file, if that order is paid
 - POST /api/zeal/join        name, email, heard        -> 303 back to /zeal
+- POST /api/cheatcodes/join  email                     -> 303 back to the CHEATCODES page
 
 Settings (environment): STRIPE_SECRET_KEY (from Secret Manager), MEDIA_BUCKET
 (the private bucket; files for item <id> are the objects under store/<id>/,
-and ZEAL sign-ups are written under signups/zeal/), SITE_URL (default
-https://www.yeahmel.com) and APP_URL (default https://app.yeahmel.com).
+and sign-ups are written under signups/<list>/), SITE_URL (default
+https://www.yeahmel.com), APP_URL (default https://app.yeahmel.com) and
+CHEATCODES_URL (default https://beats.yeahmel.com/cheatcodes.html).
 
 Stripe and Cloud Storage are called over their REST APIs with the standard
 library, so the container needs no extra packages. On Cloud Run the storage
@@ -41,6 +43,7 @@ router = APIRouter()
 
 SITE_URL = os.environ.get("SITE_URL", "https://www.yeahmel.com").rstrip("/")
 APP_URL = os.environ.get("APP_URL", "https://app.yeahmel.com").rstrip("/")
+CHEATCODES_URL = os.environ.get("CHEATCODES_URL", "https://beats.yeahmel.com/cheatcodes.html")
 
 
 @dataclass(frozen=True)
@@ -196,7 +199,11 @@ def available(item_id: str) -> bool:
 
 
 def save_signup(record: dict) -> None:
-    name = f"signups/zeal/{time.strftime('%Y%m%dT%H%M%S')}-{secrets.token_hex(4)}.json"
+    """Write one sign-up to the private bucket, under signups/<list>/ (ZEAL by default)."""
+    folder = record.get("list", "zeal")
+    if folder not in ("zeal", "cheatcodes"):
+        raise ValueError("unknown sign-up list")
+    name = f"signups/{folder}/{time.strftime('%Y%m%dT%H%M%S')}-{secrets.token_hex(4)}.json"
     url = f"https://storage.googleapis.com/upload/storage/v1/b/{media_bucket()}/o?uploadType=media&name={urllib.parse.quote(name, safe='')}"
     with _gcs(url, json.dumps(record).encode(), "application/json"):
         pass
@@ -401,3 +408,30 @@ async def zeal_join(request: Request):
     except Exception:
         return _back("/zeal", joined="error")
     return _back("/zeal", joined="1")
+
+
+@router.post("/api/cheatcodes/join")
+async def cheatcodes_join(request: Request):
+    """The CHEATCODES launch list: one email, saved like a ZEAL sign-up."""
+    form = await request.form(max_files=0, max_fields=4)
+
+    def back(result: str) -> RedirectResponse:
+        return RedirectResponse(f"{CHEATCODES_URL}?joined={result}#waitlist", status_code=303)
+
+    if str(form.get("website") or ""):  # hidden field only bots fill in
+        return back("1")
+    email = str(form.get("email") or "").strip()[:254]
+    if not EMAIL.match(email):
+        return back("email")
+    if not media_bucket():
+        return back("unavailable")
+    record = {
+        "list": "cheatcodes",
+        "email": email,
+        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    try:
+        save_signup(record)
+    except Exception:
+        return back("error")
+    return back("1")
