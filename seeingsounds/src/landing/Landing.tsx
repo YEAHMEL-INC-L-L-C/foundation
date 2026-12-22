@@ -29,7 +29,7 @@ export function TopBar({
   design: DesignSettings;
 }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-[#2e1a5c] bg-[#0a0418]/85 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-[#2e1a5c] bg-[#0a0418]/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2">
         <a href="/" className="flex items-center gap-2.5" aria-label="Seeing Sounds home">
           <NeonLogo size={40} report={report} audioRef={audioRef} design={design} />
