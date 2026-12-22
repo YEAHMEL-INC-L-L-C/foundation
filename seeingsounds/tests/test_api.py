@@ -4,11 +4,15 @@ The parity tests compare the Python engines with the TypeScript ones that the
 desktop and iOS app run, using the built-in sample track. They need Node.js
 and the npm dependencies (`npm install`).
 """
+import asyncio
 import base64
 import io
 import json
 import shutil
 import subprocess
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -148,6 +152,33 @@ def test_stereo_24bit_wav(client, snapshot):
 
 def test_no_upload_limit_by_default():
     assert main.MAX_BODY_BYTES == 0
+
+
+def test_measures_a_few_songs_at_a_time_while_pages_load(client, snapshot, monkeypatch):
+    """Extra songs wait their turn, and other requests are answered meanwhile."""
+    lock, release, running, most = threading.Lock(), threading.Event(), [0], [0]
+
+    def slow(*_args, **_kwargs):
+        with lock:
+            running[0] += 1
+            most[0] = max(most[0], running[0])
+        release.wait(10)
+        with lock:
+            running[0] -= 1
+        return {"ok": True}
+
+    monkeypatch.setattr(main, "_measuring", asyncio.Semaphore(2))
+    monkeypatch.setattr(main.math_engine, "analyze_samples", slow)
+    with client, ThreadPoolExecutor(5) as pool:
+        songs = [pool.submit(post_audio, client, "/api/analyze", snapshot["wav"]) for _ in range(5)]
+        deadline = time.monotonic() + 5
+        while most[0] < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert client.get("/api/health").status_code == 200
+        assert not any(song.done() for song in songs)
+        release.set()
+        assert [song.result().status_code for song in songs] == [200] * 5
+    assert most[0] == 2
 
 
 def test_zeal_art_manifest_lists_only_images(client, tmp_path, monkeypatch):

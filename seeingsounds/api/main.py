@@ -16,6 +16,7 @@ file is deleted before the math runs. Nothing is kept after the response.
 Cloud Run caps HTTP/1 request bodies at 32 MiB, so deploy with --use-http2
 (the container serves HTTP/2 cleartext through Hypercorn). See docs/cloud-run.md.
 """
+import asyncio
 import mimetypes
 import os
 import shutil
@@ -47,6 +48,12 @@ for _type, _ext in (("audio/mp4", ".m4a"), ("audio/mpeg", ".mp3"), ("audio/wav",
 # Optional upload cap in bytes; 0 (the default) means no limit.
 MAX_BODY_BYTES = int(os.environ.get("MAX_BODY_BYTES", "0"))
 DIST_DIR = Path(os.environ.get("DIST_DIR", ROOT / "dist"))
+# Songs decoded and measured at the same time on one instance; the rest wait
+# their turn. Cloud Run sends an instance many requests at once so that pages
+# load quickly (--concurrency), and this keeps the memory and CPU use of the
+# audio work where it was. Uploading doesn't take a turn.
+MAX_MEASURING = int(os.environ.get("MAX_MEASURING", "4"))
+_measuring = asyncio.Semaphore(MAX_MEASURING)
 
 app = FastAPI(title="Seeing Sounds", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
@@ -59,29 +66,30 @@ def _too_large():
     return _error(413, f"This file is larger than this server allows ({MAX_BODY_BYTES:,} bytes).")
 
 
-async def _read_mono(request: Request):
-    """Stream the body to a temporary file, then read it as mono audio.
-
-    Returns ((mono, sample_rate), None) or (None, error_response).
+async def _measure(request: Request, work):
+    """Stream the body to a temporary file, read it as mono audio and return
+    work(mono, sample_rate), or an error response.
     """
     declared = request.headers.get("content-length")
     if MAX_BODY_BYTES and declared and declared.isdigit() and int(declared) > MAX_BODY_BYTES:
-        return None, _too_large()
+        return _too_large()
     with tempfile.NamedTemporaryFile(suffix=".audio") as tmp:
         size = 0
         async for chunk in request.stream():
             size += len(chunk)
             if MAX_BODY_BYTES and size > MAX_BODY_BYTES:
-                return None, _too_large()
+                return _too_large()
             tmp.write(chunk)
         if not size:
-            return None, _error(400, "Send the audio file as the request body.")
+            return _error(400, "Send the audio file as the request body.")
         tmp.flush()
-        try:
-            audio = await run_in_threadpool(math_engine.read_mono, tmp.name)
-        except Exception as exc:  # soundfile raises several types for unreadable audio
-            return None, _error(400, f"Could not read this audio: {exc}")
-    return audio, None
+        async with _measuring:
+            try:
+                mono, sr = await run_in_threadpool(math_engine.read_mono, tmp.name)
+            except Exception as exc:  # soundfile raises several types for unreadable audio
+                return _error(400, f"Could not read this audio: {exc}")
+            tmp.close()  # deletes the upload before the math runs
+            return await run_in_threadpool(work, mono, sr)
 
 
 app.include_router(store.router)
@@ -101,27 +109,18 @@ async def analyze(
     include_visual: bool = Query(False, description="Also return the /api/visual frames, so one upload does both."),
     fps: int = Query(visual_engine.DEFAULT_FPS, ge=10, le=60),
 ):
-    audio, err = await _read_mono(request)
-    if err:
-        return err
-    mono, sr = audio
-
-    def work():
+    def work(mono, sr):
         report = math_engine.analyze_samples(mono, sr, filename, hop_ms, include_series)
         if include_visual:
             report["visual"] = visual_engine.visual_report(mono, sr, fps)
         return report
 
-    return await run_in_threadpool(work)
+    return await _measure(request, work)
 
 
 @app.post("/api/visual")
 async def visual(request: Request, fps: int = Query(visual_engine.DEFAULT_FPS, ge=10, le=60)):
-    audio, err = await _read_mono(request)
-    if err:
-        return err
-    mono, sr = audio
-    return await run_in_threadpool(visual_engine.visual_report, mono, sr, fps)
+    return await _measure(request, lambda mono, sr: visual_engine.visual_report(mono, sr, fps))
 
 
 # Feedback costs money per song, so each instance caps it: songs longer than
@@ -178,16 +177,17 @@ async def feedback(request: Request):
         await upload.close()
         if MAX_BODY_BYTES and tmp.tell() > MAX_BODY_BYTES:
             return _too_large()
-        try:
-            mono, sr = await run_in_threadpool(math_engine.read_mono, tmp.name)
-        except Exception as exc:
-            return _error(400, f"Could not read this audio: {exc}")
-        if len(mono) / sr > FEEDBACK_MAX_SECONDS:
-            return _error(413, f"Feedback takes songs up to {int(FEEDBACK_MAX_SECONDS // 60)} minutes.")
-        if not _take_feedback_slot():
-            return _error(429, "Today's song feedback limit is reached. Try again tomorrow.")
-        report = await run_in_threadpool(math_engine.analyze_samples, mono, sr, name)
-        del mono
+        async with _measuring:  # not held while the AI writes the feedback
+            try:
+                mono, sr = await run_in_threadpool(math_engine.read_mono, tmp.name)
+            except Exception as exc:
+                return _error(400, f"Could not read this audio: {exc}")
+            if len(mono) / sr > FEEDBACK_MAX_SECONDS:
+                return _error(413, f"Feedback takes songs up to {int(FEEDBACK_MAX_SECONDS // 60)} minutes.")
+            if not _take_feedback_slot():
+                return _error(429, "Today's song feedback limit is reached. Try again tomorrow.")
+            report = await run_in_threadpool(math_engine.analyze_samples, mono, sr, name)
+            del mono
         facts = ai_provider.measured_facts(report)
         try:
             result = await run_in_threadpool(

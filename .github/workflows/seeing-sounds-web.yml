@@ -66,7 +66,7 @@ jobs:
         # Cloud Build's per-minute read quota (HTTP 429). Wait and try again.
         run: |
           for attempt in 1 2 3; do
-            gcloud run deploy seeing-sounds --source . --project "${{ vars.GCP_PROJECT }}" --region us-central1 --allow-unauthenticated --use-http2 --memory 8Gi --cpu 4 --concurrency 4 --timeout 3600 --min-instances 0 --max-instances 3 --max 3 --quiet --update-secrets STRIPE_SECRET_KEY=stripe-secret-key:latest --update-env-vars "MEDIA_BUCKET=${{ vars.GCP_PROJECT }}-media,ANTHROPIC_GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT }},ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID=${{ vars.CLAUDE_WORKSPACE_ID }}" && exit 0
+            gcloud run deploy seeing-sounds --source . --project "${{ vars.GCP_PROJECT }}" --region us-central1 --allow-unauthenticated --use-http2 --memory 8Gi --cpu 4 --concurrency 40 --timeout 3600 --min-instances 0 --max-instances 3 --max 3 --quiet --update-secrets STRIPE_SECRET_KEY=stripe-secret-key:latest --update-env-vars "MEDIA_BUCKET=${{ vars.GCP_PROJECT }}-media,ANTHROPIC_GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT }},ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID=${{ vars.CLAUDE_WORKSPACE_ID }}" && exit 0
             echo "::warning::Deploy attempt $attempt failed; retrying in $((attempt * 60))s."
             sleep $((attempt * 60))
           done
