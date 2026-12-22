@@ -99,9 +99,15 @@ type ServerReport = MathEngineAnalysis & { visual: VisualReport };
 /**
  * Upload to the server. Resolves null when the server can't do it (not
  * deployed, offline, or an older server), so the caller falls back to the
- * device. Throws AudioRejected when the server says the audio is unreadable.
+ * device. Throws AudioRejected when the server says the audio is unreadable,
+ * and the abort error when `signal` stops the upload.
  */
-async function analyzeOnServer(body: Blob | ArrayBuffer, fileName: string, type: string): Promise<ServerReport | null> {
+async function analyzeOnServer(
+  body: Blob | ArrayBuffer,
+  fileName: string,
+  type: string,
+  signal?: AbortSignal
+): Promise<ServerReport | null> {
   const q = new URLSearchParams({
     filename: fileName,
     include_series: 'true',
@@ -114,8 +120,10 @@ async function analyzeOnServer(body: Blob | ArrayBuffer, fileName: string, type:
       method: 'POST',
       headers: { 'Content-Type': type || 'application/octet-stream' },
       body,
+      signal,
     });
-  } catch {
+  } catch (err) {
+    if (signal?.aborted) throw err; // stopped on purpose: don't fall back to the device
     return null;
   }
   if (!(res.headers.get('content-type') ?? '').includes('application/json')) return null;
@@ -134,16 +142,17 @@ async function analyzeOnDevice(file: File): Promise<TrackAnalysis> {
   return { analysis, visual, source: 'device' };
 }
 
-export async function analyzeTrack(file: File): Promise<TrackAnalysis> {
+/** Measure a track. Aborting `signal` stops the upload and rejects. */
+export async function analyzeTrack(file: File, signal?: AbortSignal): Promise<TrackAnalysis> {
   if (isNativeApp()) return analyzeOnDevice(file);
   let report: ServerReport | null;
   try {
-    report = await analyzeOnServer(file, file.name, file.type);
+    report = await analyzeOnServer(file, file.name, file.type, signal);
   } catch (err) {
     // The server can't decode some formats the browser can (e.g. M4A/AAC):
     // decode here and upload that instead. A WAV it can't read is truly bad.
     if (!(err instanceof AudioRejected) || isWav(file)) throw err;
-    report = await analyzeOnServer(await toAnalysisWav(file), file.name, 'audio/wav');
+    report = await analyzeOnServer(await toAnalysisWav(file), file.name, 'audio/wav', signal);
   }
   if (!report) return analyzeOnDevice(file);
   const { visual, ...analysis } = report;
