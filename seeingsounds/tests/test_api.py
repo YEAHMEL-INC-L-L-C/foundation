@@ -4,6 +4,7 @@ The parity tests compare the Python engines with the TypeScript ones that the
 desktop and iOS app run, using the built-in sample track. They need Node.js
 and the npm dependencies (`npm install`).
 """
+import base64
 import io
 import json
 import shutil
@@ -84,6 +85,11 @@ def test_visual_matches_typescript_engine(client, snapshot):
             else:
                 worst = max(abs(a - b) for a, b in zip(py_values, ts_values))
                 assert worst <= 2e-3, f"{group}.{key} differs by {worst}"
+    assert py["spectrum"]["bands"] == ts["spectrum"]["bands"]
+    py_bars, ts_bars = (np.frombuffer(base64.b64decode(r["spectrum"]["data"]), dtype=np.uint8).astype(int) for r in (py, ts))
+    assert len(py_bars) == len(ts_bars) == py["nf"] * py["spectrum"]["bands"]
+    assert abs(py_bars - ts_bars).max() <= 2, "spectrum bars differ"
+    assert py_bars.max() == 255, "the loudest moments should fill the bars"
 
 
 def test_visual_is_deterministic(client, snapshot):

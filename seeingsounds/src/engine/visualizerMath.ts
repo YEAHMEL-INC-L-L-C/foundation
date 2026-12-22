@@ -10,6 +10,64 @@ export interface VisualizerSignals {
   energy: Float32Array;
   kick: Float32Array;
   snare: Float32Array;
+  /** SPECTRUM_BANDS levels per frame, 0..255, one frame after another. */
+  spectrum: Uint8Array;
+}
+
+// The spectrum the visualizer draws: log-spaced bands like INFINITY's (the
+// desktop app's visual room), measured from the same FFT as the band signals.
+export const SPECTRUM_BANDS = 64;
+const SPECTRUM_LOW_HZ = 30;
+const SPECTRUM_HIGH_HZ = 10500;
+/** Decibels between an empty bar and a full one. */
+const SPECTRUM_RANGE_DB = 48;
+/** INFINITY's bars fall by 14% per 60 fps frame, and rise at once. */
+const SPECTRUM_FALL = 0.86;
+
+interface SpectrumBand {
+  lo: number;
+  hi: number;
+  /** Narrow (bass) bands sit between two FFT bins and are read at this position. */
+  at: number | null;
+  tilt: number;
+}
+
+function spectrumBands(hzPerBin: number): SpectrumBand[] {
+  const edge = (b: number) => SPECTRUM_LOW_HZ * Math.pow(SPECTRUM_HIGH_HZ / SPECTRUM_LOW_HZ, b / SPECTRUM_BANDS);
+  return Array.from({ length: SPECTRUM_BANDS }, (_, b) => {
+    const f0 = edge(b);
+    const f1 = edge(b + 1);
+    const lo = Math.floor(f0 / hzPerBin);
+    return {
+      lo,
+      hi: Math.max(lo + 1, Math.ceil(f1 / hzPerBin)),
+      at: f1 - f0 < 2 * hzPerBin ? Math.sqrt(f0 * f1) / hzPerBin : null,
+      // A gentle tilt so the highs aren't buried under the bass.
+      tilt: 6 * Math.log2(1 + b / 12),
+    };
+  });
+}
+
+/** Turn band decibels into 0..255 bar heights, relative to the track's own loud moments. */
+function spectrumLevels(db: Float64Array, nf: number, fps: number): Uint8Array {
+  const peaks = new Float64Array(nf);
+  for (let i = 0; i < nf; i++) {
+    let peak = -Infinity;
+    for (let b = 0; b < SPECTRUM_BANDS; b++) peak = Math.max(peak, db[i * SPECTRUM_BANDS + b]);
+    peaks[i] = peak;
+  }
+  const floor = percentile(peaks, 97) - SPECTRUM_RANGE_DB;
+  const fall = Math.pow(SPECTRUM_FALL, 60 / fps);
+  const out = new Uint8Array(nf * SPECTRUM_BANDS);
+  const held = new Float64Array(SPECTRUM_BANDS);
+  for (let i = 0; i < nf; i++) {
+    for (let b = 0; b < SPECTRUM_BANDS; b++) {
+      const v = Math.min(1, Math.max(0, (db[i * SPECTRUM_BANDS + b] - floor) / SPECTRUM_RANGE_DB));
+      held[b] = v > held[b] ? v : held[b] * fall + v * (1 - fall);
+      out[i * SPECTRUM_BANDS + b] = Math.floor(held[b] * 255 + 0.5);
+    }
+  }
+  return out;
 }
 
 export class Spring {
@@ -119,6 +177,8 @@ export function computeVisualizerSignals(
   const eh = new Float64Array(nf);
   const flux = new Float64Array(nf);
   const totalE = new Float64Array(nf);
+  const bands = spectrumBands(SR / win);
+  const bandDb = new Float64Array(nf * SPECTRUM_BANDS);
   const seg = new Float64Array(win);
   let prev: Float64Array | null = null;
 
@@ -148,6 +208,18 @@ export function computeVisualizerSignals(
     eh[i] = bandRms(mag, highMask);
     totalE[i] = eb[i] + ev[i] + eh[i];
 
+    for (let b = 0; b < SPECTRUM_BANDS; b++) {
+      const { lo: binLo, hi: binHi, at, tilt } = bands[b];
+      let level = 0;
+      if (at !== null) {
+        const k = Math.floor(at);
+        level = mag[k] + (mag[k + 1] - mag[k]) * (at - k);
+      } else {
+        for (let k = binLo; k < binHi; k++) level = Math.max(level, mag[k]);
+      }
+      bandDb[i * SPECTRUM_BANDS + b] = 20 * Math.log10(level + 1e-9) + tilt;
+    }
+
     if (prev !== null) {
       let fSum = 0;
       for (let j = 0; j < fluxMask.length; j++) {
@@ -176,7 +248,7 @@ export function computeVisualizerSignals(
     snare[i] = i === 0 ? Math.max(0, nflux[0]) : Math.max(0, nflux[i] - nflux[i - 1]);
   }
 
-  return { fps, nf, bass, vox, high, hit, energy, kick, snare };
+  return { fps, nf, bass, vox, high, hit, energy, kick, snare, spectrum: spectrumLevels(bandDb, nf, fps) };
 }
 
 // ---------------------------------------------------------------------------
@@ -214,7 +286,23 @@ export interface VisualReport {
   nf: number;
   palette: Record<keyof typeof PALETTE, number[]>;
   signals: Record<'bass' | 'vox' | 'high' | 'hit' | 'energy' | 'kick' | 'snare', number[]>;
+  /** Bar heights for the visualizer: `bands` bytes (0..255) per frame, in base64. */
+  spectrum: { bands: number; data: string };
   frames: VisualFrames;
+}
+
+/** The part of a report that the visualizer draws from. */
+export interface VisualSource {
+  fps: number;
+  nf: number;
+  signals: Pick<VisualReport['signals'], 'bass' | 'vox' | 'high' | 'hit' | 'energy'>;
+  spectrum: VisualReport['spectrum'];
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
 }
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -274,6 +362,7 @@ export function computeVisualReport(mono: Float32Array, sampleRate: number, fps 
     nf: sig.nf,
     palette: { ...PALETTE } as unknown as VisualReport['palette'],
     signals: sigOut,
+    spectrum: { bands: SPECTRUM_BANDS, data: toBase64(sig.spectrum) },
     frames: {
       ...frames,
       orb_x: frames.orb_x.map(r4),

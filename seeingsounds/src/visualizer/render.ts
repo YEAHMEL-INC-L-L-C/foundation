@@ -1,212 +1,320 @@
-// Draws one moment of the Seeing Sounds visualizer onto a 2D canvas.
-// Used both by the live 60 fps view and by video export, so exports look
+// Draws one moment of the Seeing Sounds visualizer onto a 2D canvas, laid out
+// like INFINITY, the visual room of the desktop app: a gloss-black stage, the
+// spectrum in neon, the title top left, the logo top right and the song along
+// the bottom. Used both by the live view and by video export, so exports look
 // exactly like what plays on screen. Everything here is deterministic: the
 // same report and time always draw the same picture.
-import type { VisualReport } from '../engine/visualizerMath.ts';
-import { canvasFont, DEFAULT_DESIGN, fontChoice, paletteRgb } from '../design/settings.ts';
-import type { DesignSettings } from '../design/settings.ts';
-import { drawGlassMark } from './glassLogo.ts';
+import type { VisualSource } from '../engine/visualizerMath.ts';
+import { ARTIST_FAMILY, canvasFont, DEFAULT_DESIGN, fontChoice, paletteRgb } from '../design/settings.ts';
+import type { DesignSettings, FontChoice } from '../design/settings.ts';
+import { mixRgb, readable, rgba } from './color.ts';
+import type { RGB } from './color.ts';
+import { drawLogo } from './neonLogo.ts';
+import { scratch } from './scratch.ts';
+import { drawStyle } from './styles.ts';
+import type { Box } from './styles.ts';
 
-export const BACKGROUND = '#0e0d0b';
-const CREAM = '#f0e4cd';
+export const STAGE_BLACK = '#010409';
 const UI_FONT = '"Archivo Variable", ui-sans-serif, system-ui, sans-serif';
+const MONO_FONT = 'ui-monospace, Menlo, Consolas, monospace';
 
 export interface DrawOptions {
   /** Song title; the file name is used when the design leaves it empty. */
   fileName?: string;
   mark?: HTMLImageElement | null;
   design?: DesignSettings;
+  /** Canvas pixels per CSS pixel, so small live views keep readable text. */
+  scale?: number;
+  /** Live view: leave room in the song bar for the play button. */
+  controls?: boolean;
+  /** Live view: show the measured levels under the logo, as INFINITY does. */
+  readout?: boolean;
 }
 
-type RGB = [number, number, number];
-const SPARKLES = 64;
-const DRIPS = 7;
-
 export interface FrameState {
-  x: number;
-  y: number;
-  scale: number;
-  ring: number;
-  sparkle: number;
-  glow: number;
+  /** Band levels, 0..1.3. */
   bass: number;
   hit: number;
   vox: number;
   high: number;
+  /** Overall energy, 0..1. */
+  glow: number;
+  /** The colour of whichever band is loudest now. */
   color: RGB;
 }
 
-const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
-
-/**
- * Frame values at time t (seconds), interpolated between the report's frames.
- * With a design, the colour is re-blended from the band signals using the
- * design's palette (same weights as the engines), so custom colours apply.
- */
-export function frameAt(report: VisualReport, t: number, design?: DesignSettings): FrameState {
-  const { frames, signals, nf, fps } = report;
+/** The measured state at time t (seconds), interpolated between the report's frames. */
+export function frameAt(report: VisualSource, t: number, design: DesignSettings = DEFAULT_DESIGN): FrameState {
+  const { signals, nf, fps } = report;
   const pos = Math.max(0, Math.min(nf - 1, t * fps));
   const i = Math.floor(pos);
   const j = Math.min(nf - 1, i + 1);
-  const f = pos - i;
-  const mix = (arr: number[]) => lerp(arr[i] ?? 0, arr[j] ?? 0, f);
-  const ci = frames.color[i] ?? [0, 0, 0];
-  const cj = frames.color[j] ?? ci;
+  const mix = (values: number[]) => (values[i] ?? 0) + ((values[j] ?? 0) - (values[i] ?? 0)) * (pos - i);
   const bass = mix(signals.bass);
   const hit = mix(signals.hit);
   const vox = mix(signals.vox);
   const high = mix(signals.high);
-  let color: RGB = [lerp(ci[0], cj[0], f), lerp(ci[1], cj[1], f), lerp(ci[2], cj[2], f)];
-  if (design) {
-    const p = paletteRgb(design);
-    const weights: [RGB, number][] = [
-      [p.green, 0.15],
-      [p.red, bass],
-      [p.yellow, hit],
-      [p.pink, vox],
-      [p.teal, high],
-    ];
-    const total = weights.reduce((acc, [, wgt]) => acc + wgt, 0);
-    color = [0, 1, 2].map((k) => weights.reduce((acc, [c, wgt]) => acc + c[k] * wgt, 0) / total) as RGB;
-  }
+  const p = paletteRgb(design);
+  // Raised to a power so the loudest band sets the colour; an even mix is grey.
+  const weights: [RGB, number][] = [
+    [p.red, 0.02 + bass ** 4],
+    [p.pink, vox ** 4],
+    [p.teal, high ** 4],
+  ];
+  const total = weights.reduce((acc, [, wgt]) => acc + wgt, 0);
+  const color = [0, 1, 2].map((k) => weights.reduce((acc, [c, wgt]) => acc + c[k] * wgt, 0) / total) as RGB;
+  return { bass, hit, vox, high, glow: Math.min(1, mix(signals.energy) / 1.3), color };
+}
+
+const clock = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+
+export interface StageLayout {
+  pad: number;
+  /** Title size, before the font's own scale. */
+  title: number;
+  /** Top of the title and logo row. */
+  top: number;
+  bar: Box;
+  button: { cx: number; cy: number; size: number };
+  time: { x: number; size: number };
+  scrub: Box;
+}
+
+/** Where things sit on a w x h stage. The live view places its controls with it too. */
+export function stageLayout(w: number, h: number, duration: number, scale = 1, controls = false): StageLayout {
+  const m = Math.min(w, h);
+  const pad = Math.max(12 * scale, m * 0.036);
+  // Vertical videos keep clear of the buttons and captions apps lay over them.
+  const tall = h / w > 1.5;
+  const barH = Math.max(42 * scale, m * 0.074);
+  const bar = { x: pad, y: h - barH - (tall ? h * 0.16 : pad), w: w - pad * 2, h: barH };
+  const gap = barH * 0.22;
+  const size = barH * 0.72;
+  const button = { cx: bar.x + gap * 0.8 + size / 2, cy: bar.y + barH / 2, size };
+  const timeSize = Math.max(11 * scale, barH * 0.29);
+  const timeX = controls ? button.cx + size / 2 + gap : bar.x + gap * 1.4;
+  const timeW = `${clock(duration)} / ${clock(duration)}`.length * timeSize * 0.62;
+  const scrubX = timeX + timeW + gap;
   return {
-    x: mix(frames.orb_x),
-    y: mix(frames.orb_y),
-    scale: mix(frames.orb_scale),
-    ring: mix(frames.ring),
-    sparkle: mix(frames.sparkle),
-    glow: mix(frames.glow),
-    bass,
-    hit,
-    vox,
-    high,
-    color,
+    pad,
+    title: Math.max(20 * scale, m * 0.062),
+    top: tall ? h * 0.1 : pad,
+    bar,
+    button,
+    time: { x: timeX, size: timeSize },
+    scrub: { x: scrubX, y: bar.y + barH * 0.16, w: bar.x + bar.w - gap - scrubX, h: barH * 0.68 },
   };
 }
 
-const rgba = ([r, g, b]: RGB, a: number) =>
-  `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${a})`;
-
-/** Draw the visualizer at time t. Canvas size is w x h in pixels. */
-export function drawVisual(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  report: VisualReport,
-  t: number,
-  opts: DrawOptions = {}
-) {
-  const design = opts.design ?? DEFAULT_DESIGN;
-  const mark = opts.mark ?? null;
-  const palette = paletteRgb(design);
-  const s = frameAt(report, t, design);
-  const m = Math.min(w, h);
-  const cx = s.x * w;
-  const cy = s.y * h;
-  const R = s.scale * 0.22 * m;
-
-  ctx.fillStyle = BACKGROUND;
-  ctx.fillRect(0, 0, w, h);
-
-  // Glow behind the orb, brighter with overall energy.
-  const glow = ctx.createRadialGradient(cx, cy, R * 0.5, cx, cy, R * 3.2);
-  glow.addColorStop(0, rgba(s.color, 0.18 + 0.4 * s.glow));
-  glow.addColorStop(1, rgba(s.color, 0));
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, w, h);
-
-  // Sparkles at fixed positions (a low-discrepancy sequence), twinkling with the highs.
-  for (let k = 0; k < SPARKLES; k++) {
-    const px = ((k * 0.6180339887 + 0.13) % 1) * w;
-    const py = ((k * 0.7548776662 + 0.37) % 1) * h;
-    const tw = 0.5 + 0.5 * Math.sin(k * 1.7 + t * 5.0);
-    const a = s.sparkle * tw;
-    if (a < 0.02) continue;
-    ctx.fillStyle = `rgba(240, 228, 205, ${Math.min(1, a)})`;
-    ctx.beginPath();
-    ctx.arc(px, py, m * (0.002 + 0.004 * a), 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Vocal ring: a wobbling outline that swells with the vocal band.
-  const ringR = R * 1.35;
-  ctx.strokeStyle = rgba(palette.pink, 0.35 + 0.6 * s.ring);
-  ctx.lineWidth = m * (0.003 + 0.01 * s.ring);
+/** ctx.roundRect, which iOS 15 lacks. */
+function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
-  for (let k = 0; k <= 120; k++) {
-    const th = (k / 120) * Math.PI * 2;
-    const r = ringR + s.ring * 0.05 * m * Math.sin(6 * th + t * 3.0) * Math.sin(3 * th - t * 1.3);
-    const px = cx + r * Math.cos(th);
-    const py = cy + r * Math.sin(th);
-    if (k === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
+}
+
+/** Set the largest font that fits the text in maxW, and return the text (shortened if it must be). */
+function fitText(ctx: CanvasRenderingContext2D, text: string, font: (px: number) => string, px: number, maxW: number): string {
+  ctx.font = font(px);
+  const wide = ctx.measureText(text).width;
+  if (wide <= maxW) return text;
+  ctx.font = font(Math.max(px * 0.62, (px * maxW) / wide));
+  if (ctx.measureText(text).width <= maxW) return text;
+  let cut = text;
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxW) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
+}
+
+/** INFINITY's lettering: the palette running across the word, with a neon glow. */
+function neonText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, px: number, colors: [RGB, RGB, RGB], glow: number) {
+  const width = ctx.measureText(text).width;
+  const left = ctx.textAlign === 'center' ? x - width / 2 : x;
+  const fill = ctx.createLinearGradient(left, 0, left + width, 0);
+  [0, 0.45, 1].forEach((stop, k) => fill.addColorStop(stop, rgba(readable(colors[k]), 1)));
+  ctx.save();
+  ctx.fillStyle = fill;
+  ctx.shadowColor = rgba(colors[0], 0.45 + 0.4 * glow);
+  ctx.shadowBlur = px * 0.36;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+const BLOOM_SHRINK = 12;
+
+/** Neon glow: a small, smoothed copy of the picture so far, added back over it. */
+function bloom(ctx: CanvasRenderingContext2D, w: number, h: number, strength: number) {
+  const bw = Math.max(2, Math.round(w / BLOOM_SHRINK));
+  const bh = Math.max(2, Math.round(h / BLOOM_SHRINK));
+  const half = scratch('bloom-half', bw * 3, bh * 3);
+  half.ctx.drawImage(ctx.canvas, 0, 0, bw * 3, bh * 3);
+  const small = scratch('bloom', bw, bh);
+  small.ctx.drawImage(half.canvas as CanvasImageSource, 0, 0, bw, bh);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = strength;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(small.canvas as CanvasImageSource, 0, 0, w, h);
+  ctx.restore();
+}
+
+/** The light across the top of INFINITY's gloss-black glass. */
+function gloss(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const shine = ctx.createLinearGradient(0, 0, 0, h * 0.45);
+  shine.addColorStop(0, 'rgba(255, 255, 255, 0.07)');
+  shine.addColorStop(0.62, 'rgba(255, 255, 255, 0.015)');
+  shine.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = shine;
+  ctx.fillRect(0, 0, w, h * 0.45);
+}
+
+const SHAPE_POINTS = 180;
+const shapes = new WeakMap<VisualSource, number[]>();
+
+/** The song's energy from start to end, 0..1, for the song bar. */
+function songShape(report: VisualSource): number[] {
+  let shape = shapes.get(report);
+  if (!shape) {
+    const { energy } = report.signals;
+    shape = Array.from({ length: SHAPE_POINTS }, (_, p) => {
+      const from = Math.floor((p / SHAPE_POINTS) * energy.length);
+      const part = energy.slice(from, Math.max(from + 1, Math.floor(((p + 1) / SHAPE_POINTS) * energy.length)));
+      return Math.min(1, part.reduce((sum, v) => sum + v, 0) / part.length / 1.3);
+    });
+    shapes.set(report, shape);
+  }
+  return shape;
+}
+
+/** The song along the bottom: time, its shape in the palette up to now, and the playhead. */
+function songBar(ctx: CanvasRenderingContext2D, at: StageLayout, report: VisualSource, t: number, colors: [RGB, RGB, RGB]) {
+  const { bar, scrub, time } = at;
+  const duration = report.nf / report.fps;
+  const now = Math.max(0, Math.min(duration, t));
+
+  roundedRect(ctx, bar.x, bar.y, bar.w, bar.h, bar.h * 0.27);
+  ctx.fillStyle = 'rgba(1, 4, 9, 0.62)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.lineWidth = Math.max(1, bar.h * 0.02);
   ctx.stroke();
 
-  // Drips under the orb, like the logo's lettering; longer with more bass.
-  ctx.fillStyle = rgba(s.color, 1);
-  for (let k = 0; k < DRIPS; k++) {
-    const th = Math.PI / 2 + ((k - (DRIPS - 1) / 2) / DRIPS) * 1.9;
-    const len = R * (0.12 + 0.55 * s.bass * (0.45 + 0.55 * Math.abs(Math.sin(k * 2.1 + 0.4))));
-    const width = R * 0.12;
-    const bx = cx + R * 0.92 * Math.cos(th);
-    const by = cy + R * 0.92 * Math.sin(th);
-    ctx.beginPath();
-    ctx.moveTo(bx - width / 2, by);
-    ctx.lineTo(bx - width / 2, by + len);
-    ctx.arc(bx, by + len, width / 2, Math.PI, 0, true);
-    ctx.lineTo(bx + width / 2, by);
-    ctx.closePath();
-    ctx.fill();
-  }
+  ctx.font = `400 ${time.size}px ${MONO_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = rgba(readable(colors[2]), 1);
+  ctx.fillText(`${clock(now)} / ${clock(duration)}`, time.x, bar.y + bar.h / 2);
 
-  // The orb, with a lighter centre.
-  const orb = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.35, R * 0.1, cx, cy, R);
-  orb.addColorStop(0, rgba([Math.min(255, s.color[0] + 70), Math.min(255, s.color[1] + 70), Math.min(255, s.color[2] + 70)], 1));
-  orb.addColorStop(1, rgba(s.color, 1));
-  ctx.fillStyle = orb;
+  const shape = songShape(report);
+  const mid = scrub.y + scrub.h / 2;
+  const reach = (v: number) => (scrub.h / 2) * (0.06 + 0.9 * v);
+  const x = (p: number) => scrub.x + (p / (shape.length - 1)) * scrub.w;
   ctx.beginPath();
-  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  shape.forEach((v, p) => (p ? ctx.lineTo(x(p), mid - reach(v)) : ctx.moveTo(x(p), mid - reach(v))));
+  for (let p = shape.length - 1; p >= 0; p--) ctx.lineTo(x(p), mid + reach(shape[p]));
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(203, 187, 224, 0.26)';
   ctx.fill();
 
-  // Hits flash a thin cream rim.
-  if (s.hit > 0.05) {
-    ctx.strokeStyle = `rgba(240, 228, 205, ${Math.min(0.9, s.hit * 0.8)})`;
-    ctx.lineWidth = m * 0.006;
-    ctx.beginPath();
-    ctx.arc(cx, cy, R * 1.04, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  const head = scrub.x + scrub.w * (now / duration);
+  const played = ctx.createLinearGradient(scrub.x, 0, scrub.x + scrub.w, 0);
+  colors.forEach((c, k) => played.addColorStop(k / 2, rgba(c, 1)));
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = played;
+  ctx.fillRect(scrub.x, scrub.y, head - scrub.x, scrub.h);
+  ctx.restore();
+  const line = Math.max(1.5, bar.h * 0.035);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(head - line / 2, scrub.y, line, scrub.h);
+}
 
-  // Labels: the brand mark bottom right, the artist and song bottom left.
-  const fs = Math.max(11, m * 0.028);
-  ctx.font = `600 ${fs}px ${UI_FONT}`;
-  ctx.textBaseline = 'bottom';
-  ctx.fillStyle = 'rgba(240, 228, 205, 0.55)';
-  ctx.textAlign = 'right';
-  ctx.fillText('Seeing Sounds', w - fs, h - fs * 0.8);
-  // Glass SS mark beside the wordmark, lit by the music.
-  const textW = ctx.measureText('Seeing Sounds').width;
-  const markSize = fs * 2.4;
-  drawGlassMark(ctx, mark, w - fs - textW - markSize * 0.6, h - fs * 0.8 - fs * 0.55, markSize, t, {
-    tint: s.color,
-    energy: s.glow,
-  });
-
-  const title = (design.title.trim() || (opts.fileName ?? '').replace(/\.[^.]+$/, '')).trim();
-  const font = fontChoice(design.font);
+/** INFINITY's readout: the numbers driving the picture right now. */
+function readoutPanel(ctx: CanvasRenderingContext2D, right: number, top: number, px: number, s: FrameState) {
+  const level = (v: number) => Math.min(1, v / 1.3).toFixed(2);
+  const lines = [`low   ${level(s.bass)}`, `mid   ${level(s.vox)}`, `high  ${level(s.high)}`, `beat  ${s.hit > 0.7 ? '●' : '○'}`];
+  const w = px * 0.62 * 10 + px * 1.6;
+  const h = px * 1.45 * lines.length + px;
+  roundedRect(ctx, right - w, top, w, h, px * 0.6);
+  ctx.fillStyle = 'rgba(1, 4, 9, 0.65)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0, 229, 255, 0.18)';
+  ctx.lineWidth = Math.max(1, px * 0.08);
+  ctx.stroke();
+  ctx.font = `400 ${px}px ${MONO_FONT}`;
   ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#b9a8d6';
+  lines.forEach((text, k) => ctx.fillText(text, right - w + px * 0.8, top + px * 0.5 + px * 1.45 * (k + 0.5)));
+}
+
+/** Draw the visualizer at time t. Canvas size is w x h in pixels. */
+export function drawVisual(ctx: CanvasRenderingContext2D, w: number, h: number, report: VisualSource, t: number, opts: DrawOptions = {}) {
+  const design = opts.design ?? DEFAULT_DESIGN;
+  const scale = opts.scale ?? 1;
+  const palette = paletteRgb(design);
+  const colors: [RGB, RGB, RGB] = [palette.red, palette.pink, palette.teal];
+  const s = frameAt(report, t, design);
+  const at = stageLayout(w, h, report.nf / report.fps, scale, opts.controls);
+
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = STAGE_BLACK;
+  ctx.fillRect(0, 0, w, h);
+
+  // The picture fills the stage between the title row and the song bar.
+  const logoSize = at.title * 1.75;
+  const vizTop = at.top + logoSize + at.pad * 0.5;
+  const box = { x: 0, y: vizTop, w, h: at.bar.y - vizTop };
+  drawStyle(ctx, design.style, box, report, t, s, { colors, hit: palette.yellow, base: palette.green }, Math.min(w, h));
+  bloom(ctx, w, h, 0.28 + 0.22 * s.glow);
+  gloss(ctx, w, h);
+
+  // The logo top right, with its name beside it where there is room.
+  const right = w - at.pad;
+  const rowY = at.top + logoSize / 2;
+  drawLogo(ctx, opts.mark ?? null, right - logoSize / 2, rowY, logoSize, t, { tint: s.color, energy: s.glow });
+  const small = Math.max(11 * scale, at.title * 0.42);
+  let textRight = right - logoSize - at.pad;
+  if (w / scale > 460) {
+    ctx.font = `600 ${small}px ${UI_FONT}`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255, 240, 251, 0.72)';
+    ctx.fillText('Seeing Sounds', right - logoSize - small * 0.5, rowY);
+    textRight -= ctx.measureText('Seeing Sounds').width + small;
+  }
+  if (opts.readout && h / scale > 340) readoutPanel(ctx, right, at.top + logoSize + at.pad * 0.6, Math.max(11 * scale, small * 0.8), s);
+
+  // The title in neon, then the artist in italics: beside it, or under it when tight.
+  const title = (design.title.trim() || (opts.fileName ?? '').replace(/\.[^.]+$/, '')).trim();
+  const artist = design.artist.trim();
+  const font: FontChoice = fontChoice(design.font);
+  const artistFont = `italic 400 ${Math.max(13 * scale, at.title * 0.62)}px ${ARTIST_FAMILY}`;
+  const room = textRight - at.pad;
+  const baseline = rowY + at.title * 0.36;
+  let artistX = at.pad;
+  let artistY = baseline;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
   if (title) {
-    ctx.font = canvasFont(font, fs * 1.9);
-    ctx.fillStyle = CREAM;
-    ctx.fillText(title, fs, h - fs * 0.8, w * 0.6);
+    const shown = fitText(ctx, title, (px) => canvasFont(font, px), at.title, room);
+    const titleW = ctx.measureText(shown).width;
+    neonText(ctx, shown, at.pad, baseline, at.title, colors, s.glow);
+    ctx.font = artistFont;
+    if (titleW + at.title * 0.6 + ctx.measureText(artist).width <= room) artistX += titleW + at.title * 0.6;
+    else artistY += at.title * 0.95;
   }
-  if (design.artist.trim()) {
-    ctx.font = `600 ${fs}px ${UI_FONT}`;
-    ctx.fillStyle = rgba(palette.yellow, 0.9);
-    ctx.fillText(design.artist.trim(), fs, h - fs * 0.8 - (title ? fs * 2.3 : 0), w * 0.6);
+  if (artist) {
+    ctx.font = artistFont;
+    ctx.fillStyle = 'rgba(232, 222, 250, 0.9)';
+    ctx.fillText(artist, artistX, artistY, room);
   }
+
+  songBar(ctx, at, report, t, colors);
 }
 
 /** Outro card. p runs 0..1 over the card's duration. */
@@ -219,44 +327,57 @@ export function drawOutro(
   design: DesignSettings = DEFAULT_DESIGN
 ) {
   const m = Math.min(w, h);
-  const fade = Math.min(1, p / 0.25);
   const palette = paletteRgb(design);
-  const font = fontChoice(design.font);
-  ctx.fillStyle = BACKGROUND;
+  const colors: [RGB, RGB, RGB] = [palette.red, palette.pink, palette.teal];
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = STAGE_BLACK;
   ctx.fillRect(0, 0, w, h);
-  ctx.globalAlpha = fade;
-  const markSize = m * 0.34;
-  const top = h / 2 - markSize * 0.78;
-  // Glass mark with a mirror reflection; its light drifts through the palette.
-  const cols = [palette.red, palette.pink, palette.teal, palette.yellow, palette.green];
-  const f = (p * (cols.length - 1)) % (cols.length - 1);
-  const a = cols[Math.floor(f)];
-  const b = cols[Math.min(cols.length - 1, Math.floor(f) + 1)];
-  const k = f - Math.floor(f);
-  const tint: RGB = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-  // The sweep starts mid-mark so a short card still shows one full reflection.
-  drawGlassMark(ctx, mark, w / 2, top + markSize / 2, markSize, 2.0 + p * 4.5, { tint, energy: 0.55, reflection: true });
+  ctx.globalAlpha = Math.min(1, p / 0.25);
+
+  // Light from INFINITY's room: base colour top left, bass bottom right, highs top right.
+  const corners: [RGB, number, number][] = [
+    [palette.green, 0.12, 0],
+    [palette.red, 0.92, 1],
+    [palette.teal, 1, 0.08],
+  ];
+  for (const [color, x, y] of corners) {
+    const light = ctx.createRadialGradient(w * x, h * y, 0, w * x, h * y, Math.max(w, h) * 0.55);
+    light.addColorStop(0, rgba(color, 0.24));
+    light.addColorStop(1, rgba(color, 0));
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // The logo over its reflection; its light drifts through the palette.
+  const size = m * 0.36;
+  const top = h / 2 - size * 0.92;
+  const f = Math.min(1.999, p * 2);
+  const tint = mixRgb(colors[Math.floor(f)], colors[Math.floor(f) + 1], f - Math.floor(f));
+  // The sweep starts mid-tile so a short card still shows one full reflection.
+  drawLogo(ctx, mark, w / 2, top + size / 2, size, 2.0 + p * 4.5, { tint, energy: 0.5, reflection: true });
+  gloss(ctx, w, h);
+
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  const small = m * 0.034;
-  const big = m * 0.075;
-  let y = top + markSize * 1.33;
+  ctx.textBaseline = 'alphabetic';
+  const small = m * 0.036;
+  const big = m * 0.088;
+  let y = top + size * 1.34;
   if (design.outroTop.trim()) {
-    ctx.fillStyle = 'rgba(240, 228, 205, 0.7)';
+    ctx.fillStyle = 'rgba(232, 222, 250, 0.75)';
     ctx.font = `500 ${small}px ${UI_FONT}`;
-    ctx.fillText(design.outroTop.trim(), w / 2, y, w * 0.9);
-    y += small * 1.4;
+    ctx.fillText(design.outroTop.trim(), w / 2, y, w * 0.88);
   }
   if (design.outroBrand.trim()) {
-    ctx.fillStyle = CREAM;
-    ctx.font = canvasFont(font, big);
-    ctx.fillText(design.outroBrand.trim(), w / 2, y, w * 0.9);
-    y += big * 1.4;
+    y += big * 1.12;
+    const font = fontChoice(design.font);
+    const shown = fitText(ctx, design.outroBrand.trim(), (px) => canvasFont(font, px), big, w * 0.88);
+    neonText(ctx, shown, w / 2, y, big, colors, 0.6);
   }
   if (design.artist.trim()) {
-    ctx.fillStyle = rgba(palette.yellow, 1);
-    ctx.font = `700 ${small * 1.2}px ${UI_FONT}`;
-    ctx.fillText(design.artist.trim(), w / 2, y, w * 0.9);
+    y += small * 2.1;
+    ctx.fillStyle = 'rgba(255, 240, 251, 0.92)';
+    ctx.font = `italic 400 ${small * 1.5}px ${ARTIST_FAMILY}`;
+    ctx.fillText(design.artist.trim(), w / 2, y, w * 0.88);
   }
   ctx.globalAlpha = 1;
 }

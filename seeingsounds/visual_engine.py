@@ -1,12 +1,13 @@
 """Deterministic visualizer frames for Seeing Sounds.
 
-Turns audio into per-frame band signals (bass, vocals, highs, hits, energy) and
-then into color and motion coordinates the browser draws at 60 fps. The same
+Turns audio into per-frame band signals (bass, vocals, highs, hits, energy), a
+64-band spectrum, and color and motion coordinates the browser draws at 60 fps. The same
 audio always produces the same frames.
 
 src/engine/visualizerMath.ts implements the same math for the desktop app,
 which has no server; tests/test_api.py checks that the two agree.
 """
+import base64
 import json
 import math
 import sys
@@ -26,6 +27,13 @@ PALETTE = {
     "pink": (252, 4, 113),
 }
 GOLDEN_ANGLE = 2.399963229728653
+
+# The spectrum the visualizer draws: log-spaced bands like INFINITY's (the
+# desktop app's visual room), measured from the same FFT as the band signals.
+SPECTRUM_BANDS = 64
+SPECTRUM_LOW_HZ, SPECTRUM_HIGH_HZ = 30.0, 10500.0
+SPECTRUM_RANGE_DB = 48.0  # decibels between an empty bar and a full one
+SPECTRUM_FALL = 0.86  # INFINITY's bars fall by 14% per 60 fps frame, and rise at once
 
 
 class Spring:
@@ -79,6 +87,46 @@ def _smooth(x, a=0.6, r=0.88):
     return out
 
 
+def _spectrum_bands(hz_per_bin):
+    """(first bin, end bin, position between bins or None, tilt in dB) per band."""
+    edges = SPECTRUM_LOW_HZ * (SPECTRUM_HIGH_HZ / SPECTRUM_LOW_HZ) ** (np.arange(SPECTRUM_BANDS + 1) / SPECTRUM_BANDS)
+    bands = []
+    for b in range(SPECTRUM_BANDS):
+        f0, f1 = float(edges[b]), float(edges[b + 1])
+        lo = int(math.floor(f0 / hz_per_bin))
+        hi = max(lo + 1, int(math.ceil(f1 / hz_per_bin)))
+        # Narrow (bass) bands sit between two FFT bins and are read in between.
+        at = math.sqrt(f0 * f1) / hz_per_bin if f1 - f0 < 2 * hz_per_bin else None
+        # A gentle tilt so the highs aren't buried under the bass.
+        bands.append((lo, hi, at, 6 * math.log2(1 + b / 12)))
+    return bands
+
+
+def _spectrum_db(mag, bands):
+    out = np.empty(len(bands))
+    for b, (lo, hi, at, tilt) in enumerate(bands):
+        if at is None:
+            level = float(mag[lo:hi].max())
+        else:
+            k = int(math.floor(at))
+            level = float(mag[k] + (mag[k + 1] - mag[k]) * (at - k))
+        out[b] = 20 * math.log10(level + 1e-9) + tilt
+    return out
+
+
+def _spectrum_levels(db, fps):
+    """0..255 bar heights, relative to the track's own loud moments."""
+    floor = np.percentile(db.max(axis=1), 97) - SPECTRUM_RANGE_DB
+    levels = np.clip((db - floor) / SPECTRUM_RANGE_DB, 0.0, 1.0)
+    fall = SPECTRUM_FALL ** (60 / fps)
+    held = np.zeros(SPECTRUM_BANDS)
+    out = np.empty(db.shape, dtype=np.uint8)
+    for i, v in enumerate(levels):
+        held = np.where(v > held, v, held * fall + v * (1 - fall))
+        out[i] = np.floor(held * 255 + 0.5)
+    return out
+
+
 def compute_signals(mono22050, fps=DEFAULT_FPS):
     """Per-frame band signals for the whole track."""
     y = np.asarray(mono22050)
@@ -95,6 +143,8 @@ def compute_signals(mono22050, fps=DEFAULT_FPS):
         return float(np.sqrt(np.mean(mag[m] ** 2))) if m.any() else 0.0
 
     eb, ev, eh, flux, total = (np.zeros(nf) for _ in range(5))
+    bands = _spectrum_bands(SR / WIN)
+    band_db = np.empty((nf, SPECTRUM_BANDS))
     prev = None
     for i in range(nf):
         c = int(math.floor((i / fps) * SR))
@@ -105,6 +155,7 @@ def compute_signals(mono22050, fps=DEFAULT_FPS):
         mag = np.abs(np.fft.rfft(seg * hann))
         eb[i], ev[i], eh[i] = band_rms(mag, bass_m), band_rms(mag, vox_m), band_rms(mag, high_m)
         total[i] = eb[i] + ev[i] + eh[i]
+        band_db[i] = _spectrum_db(mag, bands)
         if prev is not None:
             flux[i] = float(np.sum(np.maximum(0.0, mag[flux_m] - prev[flux_m])))
         prev = mag
@@ -122,6 +173,7 @@ def compute_signals(mono22050, fps=DEFAULT_FPS):
         "energy": _smooth(_norm(total), 0.4, 0.92),
         "kick": kick,
         "snare": snare,
+        "spectrum": _spectrum_levels(band_db, fps),
     }
 
 
@@ -178,6 +230,7 @@ def visual_report(mono, src_sr, fps=DEFAULT_FPS):
         "nf": sig["nf"],
         "palette": {k: list(v) for k, v in PALETTE.items()},
         "signals": {k: _r4(sig[k]) for k in ("bass", "vox", "high", "hit", "energy", "kick", "snare")},
+        "spectrum": {"bands": SPECTRUM_BANDS, "data": base64.b64encode(sig["spectrum"].tobytes()).decode("ascii")},
         "frames": {k: (v if k == "color" else _r4(v)) for k, v in frames.items()},
     }
 

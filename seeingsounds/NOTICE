@@ -14,7 +14,7 @@ Sounds", "YeahMel" and "YEAHMEL INC LLC" are trademarks of YEAHMEL INC LLC,
 and the logo artwork is copyright YEAHMEL INC LLC, all rights reserved:
 
   app-icon.png
-  src/visualizer/ss-mark.png
+  src/visualizer/ss-logo.webp
   src-tauri/icons/
   plugin/assets/
 
@@ -25,5 +25,5 @@ Third-party libraries remain under their own licenses. The audio plug-in
 embeds Archivo (plugin/assets/fonts, SIL Open Font License 1.1) and
 uses NIH-plug (ISC License). Its optional VST3 build links
 GPLv3-licensed VST3 bindings, which section 13 of the GNU AGPL allows. Bundled fonts:
-Rubik Wet Paint, Archivo, Bungee and DM Serif Display (SIL Open Font
-License 1.1); Permanent Marker (Apache License 2.0).
+Monoton, Rubik Wet Paint, Archivo, Bungee and DM Serif Display (SIL Open
+Font License 1.1); Permanent Marker (Apache License 2.0).

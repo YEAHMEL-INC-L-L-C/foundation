@@ -1,15 +1,16 @@
 // The landing page around the studio: top bar, hero with a live preview of
-// the real visualizer, the preset strip, and the explainer sections.
-import { useEffect, useRef, useState } from 'react';
+// the real visualizer, YeahMel's beats, and the explainer sections.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { LoaderCircle, Play } from 'lucide-react';
-import type { VisualReport } from '../engine/visualizerMath.ts';
-import { PRESETS } from '../engine/presetTracks.ts';
-import type { PresetId } from '../engine/presetTracks.ts';
-import { renderPresetInWorker } from '../engine/analysisClient.ts';
+import { BEATS, BEATS_SITE, HERO_BEAT, loadHeroVisual, previewUrl } from '../beats/catalog.ts';
+import type { Beat } from '../beats/catalog.ts';
+import shapes from '../beats/shapes.json';
+import type { VisualReport, VisualSource } from '../engine/visualizerMath.ts';
+import { DEFAULT_DESIGN } from '../design/settings.ts';
 import type { DesignSettings } from '../design/settings.ts';
-import GlassLogo from '../visualizer/GlassLogo.tsx';
-import { drawVisual } from '../visualizer/render.ts';
+import NeonLogo from '../visualizer/NeonLogo.tsx';
+import Stage from '../visualizer/Stage.tsx';
 
 const primaryBtn =
   'btn-vice inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 font-bold disabled:opacity-60';
@@ -30,16 +31,16 @@ export function TopBar({
   return (
     <header className="sticky top-0 z-20 border-b border-[#2e1a5c] bg-[#0a0418]/85 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2">
-        <a href="/" className="flex items-center gap-2" aria-label="Seeing Sounds home">
-          <GlassLogo size={34} report={report} audioRef={audioRef} design={design} />
-          <span className="font-wordmark text-xl text-[#fff0fb]">Seeing Sounds</span>
+        <a href="/" className="flex items-center gap-2.5" aria-label="Seeing Sounds home">
+          <NeonLogo size={40} report={report} audioRef={audioRef} design={design} />
+          <span className="font-wordmark text-[1.35rem]">Seeing Sounds</span>
         </a>
         <nav className="flex items-center gap-5 text-sm text-[#c9b3e6]" aria-label="Primary">
           <a href="/zeal/" className="font-semibold text-[#ff9f43] hover:text-[#fff0fb]">
             ZEAL
           </a>
-          <a href="#presets" className="hidden hover:text-[#fff0fb] sm:inline">
-            Presets
+          <a href="#beats" className="hidden hover:text-[#fff0fb] sm:inline">
+            Beats
           </a>
           <a href="#how-it-works" className="hidden hover:text-[#fff0fb] sm:inline">
             How it works
@@ -56,84 +57,42 @@ export function TopBar({
   );
 }
 
-/** A silent, looping preview of the real visualizer on the Pulse Grid preset. */
-function HeroStage({ design, mark, onPlay, busy }: { design: DesignSettings; mark: HTMLImageElement; onPlay: () => void; busy: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [report, setReport] = useState<VisualReport | null>(null);
+/** Silent until pressed: the real visualizer on EREOIGO, from frames measured ahead of time. */
+function HeroStage({ design }: { design: DesignSettings }) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [report, setReport] = useState<VisualSource | null>(null);
+  // The visitor's colours and style, but always the beat's own title.
+  const look = useMemo(() => ({ ...design, title: '', artist: DEFAULT_DESIGN.artist }), [design]);
 
   useEffect(() => {
     let alive = true;
-    renderPresetInWorker('pulse-grid')
-      .then((r) => alive && setReport(r.visual))
+    loadHeroVisual()
+      .then((visual) => alive && setReport(visual))
       .catch(() => {});
     return () => {
       alive = false;
     };
   }, []);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx || !report) return;
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const duration = report.nf / report.fps;
-    let raf = 0;
-    const start = performance.now();
-    const draw = () => {
-      const dpr = window.devicePixelRatio || 1;
-      const w = Math.round(canvas.clientWidth * dpr);
-      const h = Math.round(canvas.clientHeight * dpr);
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-      const t = reduceMotion ? 2.4 : ((performance.now() - start) / 1000) % duration;
-      drawVisual(ctx, w, h, report, t, { fileName: 'Pulse Grid', mark, design });
-      if (!reduceMotion) raf = requestAnimationFrame(draw);
-    };
-    draw();
-    return () => cancelAnimationFrame(raf);
-  }, [report, design, mark]);
-
   return (
-    <div className="overflow-hidden vice-card rounded-2xl border border-[#2e1a5c] bg-[#140a2e] shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
-      <div className="flex items-center justify-between border-b border-[#2e1a5c] px-4 py-2.5 text-sm text-[#c9b3e6]">
-        <span className="text-[#fff0fb]">Preview: Pulse Grid</span>
-        <span>100 BPM, A minor</span>
-      </div>
-      <div className="relative">
-        <canvas ref={canvasRef} className="block aspect-video w-full bg-[#0a0418]" aria-label="Preview of the Seeing Sounds visualizer" />
-        <button
-          type="button"
-          onClick={onPlay}
-          disabled={busy}
-          className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors hover:bg-black/20 focus-visible:bg-black/20"
-          aria-label="Play Pulse Grid with sound"
-        >
-          <span className="flex items-center gap-2 rounded-full bg-[#0a0418]/80 px-4 py-2 text-sm font-semibold text-[#fff0fb] backdrop-blur">
-            {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Click to play with sound
-          </span>
-        </button>
-      </div>
+    <div>
+      <audio ref={audioRef} src={previewUrl(HERO_BEAT)} preload="none" />
+      <Stage report={report} audioRef={audioRef} name={HERO_BEAT.title} design={look} idle />
+      <p className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-[#c9b3e6]">
+        <span>
+          <strong className="font-semibold text-[#fff0fb]">{HERO_BEAT.title}</strong>, {HERO_BEAT.bpm} BPM in {HERO_BEAT.key}
+        </span>
+        <span>Sound plays only when you press play.</span>
+      </p>
     </div>
   );
 }
 
-export function Hero({
-  onLaunch,
-  busy,
-  design,
-  mark,
-}: {
-  onLaunch: () => void;
-  busy: boolean;
-  design: DesignSettings;
-  mark: HTMLImageElement;
-}) {
+export function Hero({ onLaunch, busy, design }: { onLaunch: () => void; busy: boolean; design: DesignSettings }) {
   return (
-    <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-14 pt-12 md:grid-cols-[1.05fr_1fr] md:pt-16">
+    <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-14 pt-12 md:pt-16 lg:grid-cols-[1fr_1.12fr]">
       <div>
-        <p className="mb-4 text-sm font-bold tracking-[0.22em] text-[#ff2d95]">SEEING SOUNDS · WEB APP</p>
+        <p className="mb-4 text-sm font-bold tracking-[0.22em] text-[#ff3ea5]">SEEING SOUNDS · WEB APP</p>
         <h1 className="font-display-wide text-[clamp(2.6rem,6vw,4.6rem)] leading-[1.02]">
           Hear the frame. <span className="serif neon block text-[1.08em] leading-[1.1]">See the sound.</span>
         </h1>
@@ -144,55 +103,81 @@ export function Hero({
           <button type="button" onClick={onLaunch} disabled={busy} className={primaryBtn}>
             {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null} Launch Experience
           </button>
-          <a href="#presets" className={secondaryBtn}>
-            Explore Preset Sounds
+          <a href="#beats" className={secondaryBtn}>
+            Hear YeahMel&rsquo;s beats
           </a>
         </div>
-        <p className="mt-4 text-sm text-[#9a86c2]">Sound plays only when you press play.</p>
         <a href="/zeal/" className="mt-6 inline-flex items-center gap-2 rounded-full border border-[#ff9f43]/60 bg-[#ff9f43]/10 px-4 py-1.5 text-sm font-semibold text-[#ffd2a6] transition hover:bg-[#ff9f43] hover:text-[#0a0418]">
           New: ZEAL by YeahMel, the launch lineup
         </a>
       </div>
-      <HeroStage design={design} mark={mark} onPlay={onLaunch} busy={busy} />
+      <HeroStage design={design} />
     </section>
   );
 }
 
-export function PresetStrip({ onPick, busyId }: { onPick: (id: PresetId) => void; busyId: PresetId | null }) {
+/** A beat's measured loudness from start to end, in the current palette. */
+function BeatShape({ beat, design }: { beat: Beat; design: DesignSettings }) {
+  const shape = shapes[beat.id as keyof typeof shapes];
+  const { red, pink, teal } = design.palette;
+  const id = `shape-${beat.id}`;
   return (
-    <section id="presets" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-12">
-      <h2 className="font-display-wide text-[clamp(1.6rem,3vw,2.25rem)]">Featured sound and motion presets</h2>
+    <svg viewBox={`0 0 ${shape.length * 4} 40`} preserveAspectRatio="none" className="h-9 w-full" aria-hidden="true">
+      <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" x2={shape.length * 4}>
+        <stop offset="0" stopColor={red} />
+        <stop offset="0.5" stopColor={pink} />
+        <stop offset="1" stopColor={teal} />
+      </linearGradient>
+      <g fill={`url(#${id})`}>
+        {shape.map((level, i) => {
+          // Loud beats sit near the top of the scale, so stretch what's there.
+          const h = Math.max(2, 38 * (level / 100) ** 3);
+          return <rect key={i} x={i * 4 + 0.8} y={20 - h / 2} width={2.4} height={h} />;
+        })}
+      </g>
+    </svg>
+  );
+}
+
+export function BeatList({ onPick, busy, design }: { onPick: (beat: Beat) => void; busy: Beat | null; design: DesignSettings }) {
+  return (
+    <section id="beats" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-12">
+      <h2 className="font-display-wide text-[clamp(1.6rem,3vw,2.25rem)]">See YeahMel&rsquo;s beats</h2>
       <p className="mt-2 max-w-prose text-[#c9b3e6]">
-        Three original grooves, made in code. Pick one and the engine measures its tempo, key and beats live, then the visuals play to
-        it.
+        Nine beats made by YeahMel, 45 seconds of each. Pick one and it opens in the studio, measured and moving.
       </p>
-      <div className="mt-6 grid gap-4 md:grid-cols-3">
-        {PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => onPick(p.id)}
-            disabled={busyId !== null}
-            className="group vice-card rounded-2xl border border-[#2e1a5c] bg-[#140a2e] p-5 text-left transition-colors hover:border-[#ff2d95] disabled:opacity-70"
-          >
-            <span className="text-sm text-[#ff9f43]">Made at {p.madeAt}</span>
-            <span className="font-display-wide mt-1 flex items-center gap-2 text-xl text-[#fff0fb]">
-              {busyId === p.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
-              {p.name}
+      <div className="mt-6 grid gap-3 md:grid-cols-3">
+        {BEATS.map((beat) => (
+          <button key={beat.id} type="button" onClick={() => onPick(beat)} className="beat-row group rounded-xl p-4 text-left">
+            <span className="flex items-center gap-3">
+              <span className="stage-play flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white">
+                {busy === beat ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" fill="currentColor" />}
+              </span>
+              <span className="min-w-0">
+                <span className="font-display-wide block text-lg leading-tight text-[#fff0fb]">{beat.title}</span>
+                <span className="block text-sm text-[#c9b3e6]">
+                  {beat.bpm} BPM, {beat.key}
+                </span>
+              </span>
             </span>
-            <span className="mt-2 block text-sm text-[#c9b3e6]">{p.blurb}</span>
-            <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#ff2d95] group-hover:text-[#ff5cae]">
-              <Play className="h-3.5 w-3.5" /> Play and measure
+            <span className="mt-3 block opacity-75 transition-opacity group-hover:opacity-100">
+              <BeatShape beat={beat} design={design} />
             </span>
           </button>
         ))}
       </div>
+      <p className="mt-5 text-[#c9b3e6]">
+        Want one for your song?{' '}
+        <a href={BEATS_SITE} target="_blank" rel="noreferrer" className="font-semibold text-[#00e5ff] underline underline-offset-4 hover:text-[#fff0fb]">
+          Lease it at beats.yeahmel.com
+        </a>
+      </p>
     </section>
   );
 }
 
 const STEPS = [
-  ['Pick a sound or input', 'Choose a built-in preset, or upload your own track: WAV, FLAC, MP3 and more, mono or stereo.'],
+  ['Pick a sound or input', 'Choose one of YeahMel’s beats, or upload your own track: WAV, FLAC, MP3 and more, mono or stereo.'],
   ['Watch it react', 'Motion, colour and rhythm respond to every kick, snare, vocal and shift in tone, measured from the audio itself.'],
   ['Share or save the moment', 'Export a video of the visualizer, share it straight from your phone, or save the full analysis report.'],
 ];
@@ -210,7 +195,7 @@ export function InfoSections({ onLaunch }: { onLaunch: () => void }) {
         <h2 className="font-display-wide text-[clamp(1.8rem,3.4vw,2.6rem)]">Sound shouldn&rsquo;t stay <span className="serif neon">invisible.</span></h2>
         <p className="mt-3 max-w-[62ch] text-lg text-[#c9b3e6]">
           Seeing Sounds turns audio into living visual motion, connecting beats, frequencies and mood shifts directly to what you see on
-          screen. Jump straight into a preset, analyze your own track, or explore how sound shapes visual space without digging through
+          screen. Jump straight into a beat, analyze your own track, or explore how sound shapes visual space without digging through
           complicated menus.
         </p>
       </section>
@@ -246,7 +231,7 @@ export function InfoSections({ onLaunch }: { onLaunch: () => void }) {
         <h2 className="font-display-wide text-[clamp(1.6rem,3vw,2.25rem)]">From YeahMel</h2>
         <p className="mt-3 max-w-[62ch] text-lg text-[#c9b3e6]">
           Built under yeahmel.com as an evolving creative home for Seeing Sounds, blending music, visual direction and interactive web
-          experiments. New presets, visual studies and drops roll out over time.
+          experiments. New beats, visual studies and drops roll out over time.
         </p>
       </section>
 
