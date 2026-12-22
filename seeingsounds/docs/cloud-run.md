@@ -56,7 +56,7 @@ gcloud run deploy seeing-sounds \
   --use-http2 \
   --memory 8Gi \
   --cpu 4 \
-  --concurrency 4 \
+  --concurrency 40 \
   --timeout 3600 \
   --min-instances 0 \
   --max-instances 3
@@ -77,7 +77,11 @@ gcloud run deploy seeing-sounds \
   deploy, so keep them in step with the service: a deploy that omits or lowers
   them shrinks it. An active instance bills for all four CPUs and 8 GiB, so
   with `--min-instances 0` an idle service still costs nothing for compute.
-  Lower `--concurrency` so fewer large uploads share one instance.
+- `--concurrency 40` is how many requests one instance takes at once. Opening
+  the page alone makes about six at a time, so a low number here makes visitors
+  wait for new instances and see errors once all three are full. The audio work
+  has its own limit: each instance measures four songs at a time and the others
+  wait. Set `MAX_MEASURING` to change that.
 
 Also set a budget alert (Billing, then Budgets & alerts) so you get an email
 before spending passes an amount you choose.
