@@ -1,0 +1,142 @@
+---
+// The front door to the app: what Seeing Sounds is, what works today, and
+// what Transcend and Infinity are becoming. The app itself lives at APP.
+import '@fontsource/monoton/400.css';
+import Base from '../layouts/Base.astro';
+import Trailer from '../components/Trailer.astro';
+import Visualizer from '../components/Visualizer.astro';
+import { APP, PLUGIN, SOURCE, EMAIL } from '../data/site';
+
+const NOW = [
+  { t: 'Tempo & key', d: 'Measured BPM and the estimated key, with the runner-up so you know how sure it is.' },
+  { t: 'Beat grid', d: 'Beats, downbeats and bars, plus how tightly your hits land on the grid.' },
+  { t: 'Tension curve', d: 'Energy, brightness and onset density over time, with every build and release marked.' },
+  { t: 'Phrases & sections', d: 'Four-bar phrases tagged build, release, arc or steady. Click anywhere to jump there.' },
+  { t: 'Live visuals', d: 'A visualizer driven by the measurements, not guesses. You choose the colors and motion.' },
+  { t: 'In your DAW', d: 'The plug-in brings live key, tempo and chords into your session.' },
+];
+
+const waitlist = `mailto:${EMAIL}?subject=${encodeURIComponent('Seeing Sounds desktop app: put me on the list')}`;
+---
+<Base
+  title="Seeing Sounds | Hear it in Transcend. See it in Infinity."
+  description="Seeing Sounds by YeahMel: a music-to-visual studio for independent artists. Measure your track, see it, and build visuals you control. Free and open source."
+>
+  <section class="band ss-hero">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">An app by YeahMel</p>
+        <h1 class="display ss-title"><span class="shine">Seeing Sounds</span></h1>
+        <p class="ss-tag"><span class="t">Hear it in Transcend.</span> <span class="i">See it in Infinity.</span></p>
+        <p class="lede">A studio for independent artists that measures what is really happening in your music, then turns it into visuals you control. Free, in your browser and in your DAW.</p>
+        <div class="btns">
+          <a class="btn primary" href={APP} data-burst>Launch the web app</a>
+          <a class="btn" href={PLUGIN}>Get the plug-in</a>
+        </div>
+      </div>
+      <Visualizer />
+    </div>
+  </section>
+
+  <Trailer />
+
+  <section class="band halves" aria-label="Transcend and Infinity">
+    <div class="wrap">
+      <div class="grid cols-2 pair">
+        <article class="half transcend">
+          <p class="kicker">The audio side <span class="dev">In development</span></p>
+          <h2 class="display">Transcend</h2>
+          <p class="muted">Where the music gets made. The least annoying way to record and build a beat.</p>
+          <ul>
+            <li>Record takes in real time</li>
+            <li>A piano roll with snap to grid when you want it, and free placement when you don't</li>
+            <li>A slip-style edit mode for nudging audio by feel</li>
+            <li>Your plug-ins, routed with a Patcher-style graph</li>
+          </ul>
+        </article>
+        <article class="half infinity">
+          <p class="kicker">The visual side <span class="dev">In development</span></p>
+          <h2 class="infinity-word">INFINITY</h2>
+          <p class="muted">Where the music becomes something you can see. Clean editing, no clutter.</p>
+          <ul>
+            <li>Lyric videos, with transcribed lyrics you can correct line by line</li>
+            <li>Effects and motion that follow the beat grid</li>
+            <li>“Snap to end” so a layer runs to the end without dragging</li>
+            <li>Export for YouTube, TikTok, Instagram and Spotify Canvas, plus SRT captions</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="band alt">
+    <div class="wrap">
+      <p class="eyebrow">Works today</p>
+      <h2 class="display">See exactly <span class="serif hot">what you hear</span></h2>
+      <p class="lede">Drop in a track and the math engine reads it. Every number is checked: the sections have to add up to the length of the song.</p>
+      <div class="grid cols-3 now">
+        {NOW.map((n) => (
+          <div class="card"><h3>{n.t}</h3><p class="muted">{n.d}</p></div>
+        ))}
+      </div>
+      <div class="btns"><a class="btn primary" href={APP}>Try it free</a></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">The rules it's built on</p>
+        <h2 class="display">The artist <span class="serif hot">decides.</span></h2>
+      </div>
+      <ul class="rules">
+        <li><strong>Math first.</strong> Visuals come from measurements of your audio, and the numbers have to add up.</li>
+        <li><strong>Your words stay yours.</strong> Seeing Sounds never writes your lyrics and never changes your voice into someone else's.</li>
+        <li><strong>AI only when you ask.</strong> Off by default, labeled when used, and nothing is exported until you approve it.</li>
+        <li><strong>Free and open.</strong> The code is <a href={SOURCE}>open source under the AGPL</a>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band alt">
+    <div class="wrap cta">
+      <h2 class="display">The desktop app is <span class="hot">coming.</span></h2>
+      <p class="lede">Transcend and Infinity, together, on your computer. Get one email when it's ready.</p>
+      <div class="btns"><a class="btn primary" href={waitlist}>Put me on the list</a><a class="btn" href={APP}>Use the web app now</a></div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .ss-hero { padding-top: clamp(40px, 6vw, 80px); background: radial-gradient(70% 60% at 20% 10%, rgba(91, 33, 182, 0.28), transparent 70%); }
+  .ss-title { font-size: clamp(52px, 8vw, 104px); margin: 0; }
+  .ss-tag { font-family: 'DM Serif Display', Georgia, serif; font-style: italic; font-size: clamp(22px, 2.6vw, 32px); margin: 10px 0 0; }
+  .ss-tag .t { color: #b48cff; }
+  .ss-tag .i { color: #fff3f6; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+  @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
+  .pair { gap: 18px; }
+  @media (max-width: 860px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+  .half { border-radius: 24px; padding: clamp(24px, 3vw, 40px); border: 1px solid rgba(255, 255, 255, 0.1); position: relative; overflow: hidden; }
+  .half h2 { font-size: clamp(40px, 5vw, 64px); margin: 6px 0 10px; }
+  .half ul { margin: 18px 0 0; padding-left: 1.1em; display: grid; gap: 10px; color: #eadff0; }
+  .kicker { font-size: 12.5px; letter-spacing: 0.22em; text-transform: uppercase; font-weight: 700; margin: 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .dev { letter-spacing: 0.08em; font-size: 11px; padding: 3px 10px; border-radius: 99px; border: 1px solid currentColor; opacity: 0.85; }
+  .transcend { background: radial-gradient(120% 90% at 0% 0%, #3b1673 0%, #1a0a33 55%, #0b0516 100%); }
+  .transcend .kicker { color: #c9a8ff; }
+  .transcend h2 { color: #e9dcff; text-shadow: 0 0 40px rgba(155, 92, 255, 0.55); }
+  .infinity { background: linear-gradient(160deg, #1c1c22 0%, #0d1117 45%, #050608 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+  .infinity::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.06) 45%, transparent 60%); pointer-events: none; }
+  .infinity .kicker { color: #8ab4ff; }
+  .infinity-word { font-family: 'Monoton', 'Archivo', sans-serif; font-weight: 400; letter-spacing: 0.04em; color: #fff; text-shadow: 0 0 12px #ff2d8f, 0 0 34px rgba(255, 45, 143, 0.6); }
+  .now { margin-top: 30px; }
+  .now h3 { margin: 0 0 8px; }
+  @media (max-width: 900px) { .now { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .now { grid-template-columns: minmax(0, 1fr); } }
+  .rules { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; font-size: 18px; }
+  .rules li { border-left: 3px solid; border-image: var(--grad) 1; padding-left: 16px; color: var(--muted); }
+  .rules strong { color: var(--ink); }
+  .cta { text-align: center; }
+  .cta .lede { margin-inline: auto; }
+  .cta .btns { justify-content: center; }
+</style>
