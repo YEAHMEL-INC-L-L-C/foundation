@@ -32,6 +32,10 @@ import type { DesignSettings } from './design/settings.ts';
 const SECTION_COLORS = ['#ff2d95', '#9b5cff', '#2de2e6', '#ff9f43'];
 const TENSION_COLOR = '#ff4d6d';
 
+// Named one by one as well as audio/*, because some file pickers grey out
+// types they don't match to audio/*.
+const AUDIO_ACCEPT = 'audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg,.aif,.aiff';
+
 const SHAPES: Record<PhraseShape, { label: string; hint: string; Icon: LucideIcon }> = {
   build: { label: 'Build', hint: 'Tension rises through the phrase', Icon: TrendingUp },
   release: { label: 'Release', hint: 'Tension falls through the phrase', Icon: TrendingDown },
@@ -208,11 +212,24 @@ export default function App() {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  const analyzeFile = useCallback(async (file: File) => {
-    setLoading(true);
+  // Only the newest pick counts. Starting another track or preset stops the
+  // one being measured, so a slow upload never locks the file picker.
+  const currentRun = useRef<AbortController | null>(null);
+  const startRun = useCallback(() => {
+    currentRun.current?.abort();
+    const run = new AbortController();
+    currentRun.current = run;
+    setPresetBusy(null);
     setError(null);
+    setLoading(true);
+    return run;
+  }, []);
+
+  const measure = useCallback(async (file: File, run: AbortController, autoplay: boolean) => {
     try {
-      const result = await analyzeTrack(file);
+      const result = await analyzeTrack(file, run.signal);
+      if (run.signal.aborted) return;
+      playWhenReady.current = autoplay;
       setAudioUrl(URL.createObjectURL(file));
       setAudioFile(file);
       setAnalysis(result.analysis);
@@ -220,11 +237,14 @@ export default function App() {
       setSource(result.source);
       setCurrentTime(0);
     } catch (err) {
+      if (run.signal.aborted) return;
       setError(err instanceof Error ? err.message : 'Could not analyze this file.');
     } finally {
-      setLoading(false);
+      if (!run.signal.aborted) setLoading(false);
     }
   }, []);
+
+  const analyzeFile = useCallback((file: File) => measure(file, startRun(), false), [measure, startRun]);
 
   // Presets: render the groove in the worker, analyze it like any upload,
   // then open it in the studio and start playing.
@@ -232,20 +252,22 @@ export default function App() {
     async (id: PresetId) => {
       const spec = PRESETS.find((p) => p.id === id);
       if (!spec) return;
+      const run = startRun();
       setPresetBusy(id);
-      setError(null);
       document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       try {
         const { wav } = await renderPresetInWorker(id);
-        playWhenReady.current = true;
-        await analyzeFile(new File([wav], `${spec.name}.wav`, { type: 'audio/wav' }));
+        if (run.signal.aborted) return;
+        await measure(new File([wav], `${spec.name}.wav`, { type: 'audio/wav' }), run, true);
       } catch (err) {
+        if (run.signal.aborted) return;
         setError(err instanceof Error ? err.message : 'Could not load the preset.');
+        setLoading(false);
       } finally {
-        setPresetBusy(null);
+        if (!run.signal.aborted) setPresetBusy(null);
       }
     },
-    [analyzeFile]
+    [measure, startRun]
   );
 
   const launch = useCallback(() => void loadPreset('pulse-grid'), [loadPreset]);
@@ -326,20 +348,19 @@ export default function App() {
           <div className="font-medium">{loading ? 'Measuring your track...' : 'Drop a track here'}</div>
           <div className="text-sm text-[#9a86c2]">Mono or stereo WAV (16, 24 or 32-bit), FLAC, MP3 and more, any length.</div>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap justify-center gap-3">
           <button
             type="button"
-            disabled={loading}
             onClick={() => inputRef.current?.click()}
-            className="rounded-lg bg-[#ff2d95] px-4 py-2 font-medium text-[#0a0418] hover:bg-[#ff5cae] disabled:opacity-50"
+            className="rounded-lg bg-[#ff2d95] px-4 py-2 font-medium text-[#0a0418] hover:bg-[#ff5cae]"
           >
-            Choose file
+            {loading ? 'Choose a different file' : 'Choose file'}
           </button>
           <a href="#presets" className="flex items-center gap-2 rounded-lg border border-[#2e1a5c] px-4 py-2 hover:bg-[#1f0f45]">
             <Music className="h-4 w-4" /> Try a preset
           </a>
         </div>
-        <input ref={inputRef} type="file" accept="audio/*,.wav" className="hidden" onChange={onPick} />
+        <input ref={inputRef} type="file" accept={AUDIO_ACCEPT} className="hidden" onChange={onPick} />
       </div>
 
       {error && (
