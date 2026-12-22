@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { NAV, SOCIALS, APP, SOURCE, EMAIL, wix } from '../data/site';
+import { NAV, SOCIALS, APP, SOURCE, EMAIL, wix, UNIVERSE } from '../data/site';
 
 interface Props {
   title: string;
@@ -58,6 +58,10 @@ const tx = TX[section] ?? 'rise';
     <footer class="foot">
       <div class="wrap">
         <p class="mission"><span class="serif">To serve the minds of the hungry,</span> <span class="hot">and preserve the integrity of the music.</span></p>
+        <ul class="socials universe-links" aria-label="YeahMel sites">
+          <li><a href="/">YeahMel</a></li>
+          {UNIVERSE.map((u) => <li><a href={u.href}>{u.name}</a></li>)}
+        </ul>
         <ul class="socials">
           {SOCIALS.map((s) => <li><a href={s.href} rel="me noopener" target="_blank">{s.label}</a></li>)}
         </ul>
