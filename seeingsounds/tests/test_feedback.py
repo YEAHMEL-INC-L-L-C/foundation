@@ -113,3 +113,64 @@ def test_feedback_follows_the_creative_ai_policy():
     item = schema["properties"]["suggestions"]["items"]
     assert set(item["properties"]["kind"]["enum"]) == {"scheme", "wordplay", "timing", "emphasis", "conviction", "enunciation"}
     assert set(item["required"]) == {"kind", "time", "idea"}
+
+
+# ---- Claude on Google Cloud (Anthropic managed) as the second provider ----
+
+def _clear_providers(monkeypatch):
+    for k in ("AI_PROVIDER", "GEMINI_API_KEY", "ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID", "CLAUDE_MODEL"):
+        monkeypatch.delenv(k, raising=False)
+
+
+def test_provider_choice(monkeypatch):
+    _clear_providers(monkeypatch)
+    assert ai_provider.provider() is None and not ai_provider.configured()
+    monkeypatch.setenv("ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID", "wrkspc_test")
+    assert ai_provider.provider() == "claude" and ai_provider.model_name() == ai_provider.DEFAULT_CLAUDE_MODEL
+    assert not ai_provider.hears_audio()
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    assert ai_provider.provider() == "gemini"  # auto prefers Gemini, which hears the audio
+    monkeypatch.setenv("AI_PROVIDER", "claude")
+    assert ai_provider.provider() == "claude"
+    monkeypatch.setenv("CLAUDE_MODEL", "claude-haiku-5-5")
+    assert ai_provider.model_name() == "claude-haiku-5-5"
+    monkeypatch.delenv("ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID")
+    assert ai_provider.provider() is None  # asked for Claude, Claude isn't set up
+
+
+def test_claude_feedback_uses_a_forced_tool_and_never_sends_audio(monkeypatch):
+    import anthropic, types as t
+    _clear_providers(monkeypatch)
+    monkeypatch.setenv("AI_PROVIDER", "claude")
+    monkeypatch.setenv("ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID", "wrkspc_test")
+    sent = {}
+
+    class FakeClient:
+        def __init__(self, **kw):
+            self.messages = self
+
+        def create(self, **kw):
+            sent.update(kw)
+            return t.SimpleNamespace(content=[t.SimpleNamespace(type="tool_use", input={"summary": "ok"})])
+
+    monkeypatch.setattr(anthropic, "AnthropicGoogleCloud", FakeClient)
+    out = ai_provider.song_feedback("/no/such/file.wav", "audio/wav", {"bpm": 92}, "Song", "my lyrics", "")
+    assert out == {"summary": "ok"}
+    assert sent["tool_choice"] == {"type": "tool", "name": "song_feedback"}
+    assert sent["tools"][0]["input_schema"] is ai_provider.FEEDBACK_SCHEMA
+    assert "not hearing it" in sent["system"] and "Never write lyrics" in sent["system"]
+    assert "listening to the actual" not in sent["system"]
+    assert sent["messages"][0]["content"].count("my lyrics") == 1
+
+
+def test_claude_failure_is_reported_safely(monkeypatch):
+    import anthropic
+    _clear_providers(monkeypatch)
+    monkeypatch.setenv("ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID", "wrkspc_test")
+
+    def boom(**kw):
+        raise PermissionError("no role")
+
+    monkeypatch.setattr(anthropic, "AnthropicGoogleCloud", boom)
+    with pytest.raises(ai_provider.FeedbackUnavailable, match="PermissionError"):
+        ai_provider.song_feedback("x.wav", "audio/wav", {}, "", "", "")
