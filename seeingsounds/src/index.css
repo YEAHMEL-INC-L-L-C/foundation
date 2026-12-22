@@ -124,11 +124,61 @@ body::after {
   #root { clip-path: none; filter: none; }
 }
 
-/* The wordmark: dripping paint, like the logo's lettering. */
-.font-wordmark {
-  font-family: "Rubik Wet Paint", ui-sans-serif, system-ui, sans-serif;
+/* The wordmark: INFINITY's neon lettering. The padding keeps the glyphs' edges
+   inside the box the gradient is clipped to. */
+.font-wordmark, .legal .home {
+  font-family: "Monoton", ui-sans-serif, system-ui, sans-serif;
   font-weight: 400;
-  letter-spacing: 0.01em;
+  font-stretch: 100%;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  padding: 0.1em 0.12em;
+  white-space: nowrap;
+  color: transparent;
+  background: linear-gradient(90deg, #ff3ea5, #ff8a3d 45%, #00e5ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 8px rgba(255, 62, 165, 0.55));
+}
+
+/* Narrow phones: the two words stack beside the logo. */
+@media (max-width: 480px) {
+  header .font-wordmark { font-size: 0.95rem; line-height: 1.15; width: min-content; white-space: normal; }
+}
+
+/* INFINITY's stage: gloss black with neon light around the rim. */
+.stage canvas {
+  background: #010409;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 0 0 2px rgba(255, 62, 165, 0.25),
+    0 0 40px rgba(255, 62, 165, 0.3),
+    0 0 90px rgba(0, 229, 255, 0.14);
+}
+.stage-play {
+  background: linear-gradient(135deg, #ff3ea5, #8900f2);
+  box-shadow: 0 0 18px -4px rgba(255, 62, 165, 0.9);
+}
+/* The song is drawn on the canvas; this is the invisible handle over it. */
+.stage-scrub {
+  appearance: none;
+  margin: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.stage-scrub::-webkit-slider-thumb { appearance: none; width: 1px; height: 100%; opacity: 0; }
+.stage-scrub::-moz-range-thumb { width: 1px; height: 100%; border: 0; opacity: 0; }
+
+.beat-row {
+  background: rgba(1, 4, 9, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+.beat-row:hover {
+  border-color: rgba(255, 62, 165, 0.7);
+  box-shadow: 0 0 34px -8px rgba(255, 62, 165, 0.6);
 }
 
 /* Headings and figures: Archivo at its widest, heavy cut. */
@@ -173,9 +223,9 @@ pre, code, .font-mono {
   line-height: 1.65;
 }
 .legal .home {
-  font-family: "Rubik Wet Paint", ui-sans-serif, system-ui, sans-serif;
+  display: inline-block;
   font-size: 1.75rem;
-  color: #fff0fb;
+  color: transparent;
   text-decoration: none;
 }
 .legal h1 {

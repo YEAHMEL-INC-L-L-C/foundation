@@ -1,5 +1,5 @@
 import { RotateCcw } from 'lucide-react';
-import { DEFAULT_DESIGN, DEFAULT_PALETTE, FONTS, PALETTE_LABELS } from './settings.ts';
+import { DEFAULT_DESIGN, DEFAULT_PALETTE, FONTS, PALETTE_LABELS, PALETTES, STYLES } from './settings.ts';
 import type { DesignSettings, PaletteKey } from './settings.ts';
 
 interface Props {
@@ -12,7 +12,13 @@ interface Props {
 const inputClass =
   'w-full rounded-lg border border-[#2e1a5c] bg-[#140a2e] px-3 py-2 text-sm text-[#fff0fb] placeholder:text-[#6f5a99] focus:border-[#ff2d95] focus:outline-none';
 
-const PALETTE_ORDER: PaletteKey[] = ['red', 'yellow', 'pink', 'teal', 'green'];
+// Bass, vocals and highs in the order they run across the picture, then the accents.
+const PALETTE_ORDER: PaletteKey[] = ['red', 'pink', 'teal', 'yellow', 'green'];
+
+const choiceClass = (selected: boolean) =>
+  `rounded-lg border transition-colors ${
+    selected ? 'border-[#ff2d95] bg-[#2a0f45]' : 'border-[#2e1a5c] bg-[#140a2e] hover:border-[#5a3596]'
+  }`;
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -23,7 +29,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-/** Edit the text, font and colours used by the visualizer and exported videos. */
+/** Edit the style, text, font and colours used by the visualizer and exported videos. */
 export default function DesignPanel({ design, onChange, defaultTitle }: Props) {
   const set = (patch: Partial<DesignSettings>) => onChange({ ...design, ...patch });
   const setColor = (key: PaletteKey, value: string) => set({ palette: { ...design.palette, [key]: value } });
@@ -75,6 +81,23 @@ export default function DesignPanel({ design, onChange, defaultTitle }: Props) {
 
         <div className="space-y-5">
           <fieldset>
+            <legend className="mb-2 text-sm text-[#c9b3e6]">Style</legend>
+            <div className="grid grid-cols-3 gap-2">
+              {STYLES.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={design.style === s.id}
+                  onClick={() => set({ style: s.id })}
+                  className={`px-3 py-2 text-sm font-semibold text-[#fff0fb] ${choiceClass(design.style === s.id)}`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset>
             <legend className="mb-2 text-sm text-[#c9b3e6]">Font for titles</legend>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {FONTS.map((f) => {
@@ -85,12 +108,10 @@ export default function DesignPanel({ design, onChange, defaultTitle }: Props) {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => set({ font: f.id })}
-                    className={`rounded-lg border px-3 py-2 text-left transition-colors ${
-                      selected ? 'border-[#ff2d95] bg-[#2a0f45]' : 'border-[#2e1a5c] bg-[#140a2e] hover:border-[#5a3596]'
-                    }`}
+                    className={`px-3 py-2 text-left ${choiceClass(selected)}`}
                   >
                     <span
-                      className="block truncate text-2xl leading-tight text-[#fff0fb]"
+                      className="block truncate text-2xl leading-normal text-[#fff0fb]"
                       style={{ fontFamily: f.family, fontWeight: f.weight, fontStretch: f.stretch }}
                     >
                       {design.title.trim() || defaultTitle || 'Seeing Sounds'}
@@ -104,6 +125,26 @@ export default function DesignPanel({ design, onChange, defaultTitle }: Props) {
 
           <fieldset>
             <legend className="mb-2 text-sm text-[#c9b3e6]">Colours, and the sound each one follows</legend>
+            <div className="mb-3 flex flex-wrap gap-2">
+              {PALETTES.map(({ name, colors }) => {
+                const selected = PALETTE_ORDER.every((key) => design.palette[key].toLowerCase() === colors[key]);
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => set({ palette: { ...colors } })}
+                    className={`flex items-center gap-2 py-1.5 pl-2 pr-3 text-sm ${choiceClass(selected)}`}
+                  >
+                    <span
+                      className="h-4 w-9 rounded"
+                      style={{ background: `linear-gradient(90deg, ${colors.red}, ${colors.pink}, ${colors.teal})` }}
+                    />
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
             <div className="flex flex-wrap gap-3">
               {PALETTE_ORDER.map((key) => (
                 <label key={key} className="flex items-center gap-2 rounded-lg border border-[#2e1a5c] bg-[#140a2e] py-1.5 pl-1.5 pr-3">

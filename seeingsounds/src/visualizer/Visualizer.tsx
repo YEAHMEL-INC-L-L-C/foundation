@@ -2,10 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { Download, Film, LoaderCircle, Share2, X } from 'lucide-react';
 import type { VisualReport } from '../engine/visualizerMath.ts';
-import { ensureFont, fontChoice } from '../design/settings.ts';
 import type { DesignSettings } from '../design/settings.ts';
-import markUrl from './ss-mark.png';
-import { drawVisual } from './render.ts';
+import { logoImage } from './logoImage.ts';
+import Stage from './Stage.tsx';
 import { canExport, exportVideo, OUTRO_SECONDS, shareOrDownload } from './exportVideo.ts';
 import type { Aspect, Quality } from './exportVideo.ts';
 
@@ -21,15 +20,7 @@ interface Props {
 const selectClass =
   'rounded-lg border border-[#2e1a5c] bg-[#140a2e] px-2 py-2 text-sm text-[#fff0fb] disabled:opacity-50';
 
-function loadMark(): HTMLImageElement {
-  const img = new Image();
-  img.src = markUrl;
-  return img;
-}
-
 export default function Visualizer({ report, audioRef, file, fileName, sampleRate, design }: Props) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const mark = useMemo(loadMark, []);
   const [aspect, setAspect] = useState<Aspect>('landscape');
   const [quality, setQuality] = useState<Quality>('highest');
   const [progress, setProgress] = useState<number | null>(null);
@@ -38,33 +29,6 @@ export default function Visualizer({ report, audioRef, file, fileName, sampleRat
   const abortRef = useRef<AbortController | null>(null);
   const canRecord = useMemo(canExport, []);
   const canShare = useMemo(() => typeof navigator !== 'undefined' && typeof navigator.canShare === 'function', []);
-
-  // Live view: redraw every animation frame (60 fps on most screens) at the
-  // audio's current time, so the picture follows playback and seeking.
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    let raf = 0;
-    const draw = () => {
-      const dpr = window.devicePixelRatio || 1;
-      const w = Math.round(canvas.clientWidth * dpr);
-      const h = Math.round(canvas.clientHeight * dpr);
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-      drawVisual(ctx, w, h, report, audioRef.current?.currentTime ?? 0, { fileName, mark, design });
-      raf = requestAnimationFrame(draw);
-    };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
-  }, [report, audioRef, fileName, mark, design]);
-
-  useEffect(() => {
-    void ensureFont(fontChoice(design.font));
-  }, [design.font]);
 
   // A new track invalidates any finished or running export.
   useEffect(() => {
@@ -90,7 +54,7 @@ export default function Visualizer({ report, audioRef, file, fileName, sampleRat
         report,
         aspect,
         quality,
-        mark,
+        mark: logoImage(),
         onProgress: setProgress,
         signal: controller.signal,
       });
@@ -117,11 +81,7 @@ export default function Visualizer({ report, audioRef, file, fileName, sampleRat
   return (
     <section>
       <h2 className="font-display-wide mb-2 text-xl">Visualizer</h2>
-      <canvas
-        ref={canvasRef}
-        className="aspect-video w-full rounded-xl border border-[#2e1a5c] bg-[#0a0418]"
-        aria-label="Animated visualizer that follows the track"
-      />
+      <Stage report={report} audioRef={audioRef} name={fileName.replace(/\.[^.]+$/, '')} design={design} readout />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <select className={selectClass} value={aspect} disabled={exporting} onChange={(e) => setAspect(e.target.value as Aspect)}>
           <option value="landscape">Landscape 16:9</option>

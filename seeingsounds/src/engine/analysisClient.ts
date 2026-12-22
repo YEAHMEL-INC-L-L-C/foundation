@@ -9,7 +9,6 @@ import type { MathEngineAnalysis } from './mathEngine.ts';
 import type { VisualReport } from './visualizerMath.ts';
 import type { WorkerRequest, WorkerResponse } from './analysisWorker.ts';
 import { encodeMonoWav } from './wavParser.ts';
-import type { PresetId } from './presetTracks.ts';
 
 export type AnalysisSource = 'server' | 'device';
 
@@ -59,18 +58,17 @@ let nextId = 0;
 
 type WorkerJob =
   | { kind: 'analyze'; wav: ArrayBuffer; fileName: string; hopMs: number }
-  | { kind: 'visual'; wav: ArrayBuffer; fps: number }
-  | { kind: 'preset'; preset: PresetId; fps: number };
+  | { kind: 'visual'; wav: ArrayBuffer; fps: number };
 
-type WorkerResult = MathEngineAnalysis | VisualReport | { wav: ArrayBuffer; visual: VisualReport };
+type WorkerResult = MathEngineAnalysis | VisualReport;
 
 function runInWorker(job: WorkerJob): Promise<WorkerResult> {
   worker ??= new Worker(new URL('./analysisWorker.ts', import.meta.url), { type: 'module' });
   const w = worker;
   const id = ++nextId;
   // Transfer a copy: the caller still needs its buffer for the other job.
-  const wav = 'wav' in job ? job.wav.slice(0) : null;
-  const request = (wav ? { ...job, id, wav } : { ...job, id }) as WorkerRequest;
+  const wav = job.wav.slice(0);
+  const request: WorkerRequest = { ...job, id, wav };
   return new Promise((resolve, reject) => {
     const onMessage = (event: MessageEvent<WorkerResponse>) => {
       if (event.data.id !== id) return;
@@ -90,7 +88,7 @@ function runInWorker(job: WorkerJob): Promise<WorkerResult> {
     };
     w.addEventListener('message', onMessage);
     w.addEventListener('error', onError);
-    w.postMessage(request, wav ? [wav] : []);
+    w.postMessage(request, [wav]);
   });
 }
 
@@ -129,7 +127,8 @@ async function analyzeOnServer(
   if (!(res.headers.get('content-type') ?? '').includes('application/json')) return null;
   const json = (await res.json()) as Partial<ServerReport> & { error?: string };
   if (res.status === 400) throw new AudioRejected(json.error || 'Could not read this audio.');
-  if (!res.ok || !json.visual) return null; // e.g. the Node dev server, which has no visual engine
+  // e.g. the Node dev server, which has no visual engine, or a server from before the spectrum
+  if (!res.ok || !json.visual?.spectrum) return null;
   return json as ServerReport;
 }
 
@@ -157,9 +156,4 @@ export async function analyzeTrack(file: File, signal?: AbortSignal): Promise<Tr
   if (!report) return analyzeOnDevice(file);
   const { visual, ...analysis } = report;
   return { analysis: analysis as MathEngineAnalysis, visual, source: 'server' };
-}
-
-/** Generate a landing-page preset groove (as WAV) and its visual frames, off the main thread. */
-export async function renderPresetInWorker(preset: PresetId): Promise<{ wav: ArrayBuffer; visual: VisualReport }> {
-  return (await runInWorker({ kind: 'preset', preset, fps: VISUAL_FPS })) as { wav: ArrayBuffer; visual: VisualReport };
 }

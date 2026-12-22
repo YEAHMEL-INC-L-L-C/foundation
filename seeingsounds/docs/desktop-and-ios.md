@@ -109,7 +109,8 @@ Then upload the archive from Xcode (Window > Organizer) or with Transporter.
 | Math and visual engines (TypeScript) | `src/engine/` | On the device, through `analysisWorker.ts`: desktop, iOS, and the web when offline |
 | Math and visual engines (Python) | `math_engine.py`, `visual_engine.py`, `api/` | The Cloud Run web server; see [cloud-run.md](cloud-run.md) |
 | Visualizer and video export | `src/visualizer/` | Web, desktop, iOS |
-| Sample track generator | `src/engine/sampleTrack.ts` | The app's "Try the sample track" button and `/api/sample-track` |
+| YeahMel's beats | `src/beats/` | The app's hero and beat list. The audio plays from beats.yeahmel.com; after a preview changes there, run `npx tsx scripts/measure-beats.ts <folder with the previews>` |
+| Sample track generator | `src/engine/sampleTrack.ts` | `/api/sample-track` and engine checks; not in the app |
 | Native shell | `src-tauri/` | Desktop and iOS |
 | Node server | `server.ts` | `npm run dev` and the HTTP API only; not shipped in the apps |
 | ZEAL cover visualizer | `visualizer/` | Separate command-line tool; not part of the apps |

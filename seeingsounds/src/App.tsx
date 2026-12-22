@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, MouseEvent } from 'react';
 import {
   CircleCheck,
@@ -16,12 +16,11 @@ import type { LucideIcon } from 'lucide-react';
 import { NOTES } from './engine/mathEngine.ts';
 import type { MathEngineAnalysis } from './engine/mathEngine.ts';
 import type { PhraseShape } from './engine/detailedAnalysis.ts';
-import { analyzeTrack, isNativeApp, renderPresetInWorker } from './engine/analysisClient.ts';
+import { analyzeTrack, isNativeApp } from './engine/analysisClient.ts';
 import SongFeedback from './feedback/SongFeedback.tsx';
-import { PRESETS } from './engine/presetTracks.ts';
-import type { PresetId } from './engine/presetTracks.ts';
-import { Hero, InfoSections, PresetStrip, TopBar } from './landing/Landing.tsx';
-import markUrl from './visualizer/ss-mark.png';
+import { fetchBeat, HERO_BEAT, isPreview } from './beats/catalog.ts';
+import type { Beat } from './beats/catalog.ts';
+import { BeatList, Hero, InfoSections, TopBar } from './landing/Landing.tsx';
 import type { AnalysisSource } from './engine/analysisClient.ts';
 import type { VisualReport } from './engine/visualizerMath.ts';
 import Visualizer from './visualizer/Visualizer.tsx';
@@ -184,13 +183,8 @@ export default function App() {
   const [dragging, setDragging] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [design, setDesign] = useState<DesignSettings>(loadDesign);
-  const [presetBusy, setPresetBusy] = useState<PresetId | null>(null);
+  const [beatBusy, setBeatBusy] = useState<Beat | null>(null);
   const playWhenReady = useRef(false);
-  const mark = useMemo(() => {
-    const img = new Image();
-    img.src = markUrl;
-    return img;
-  }, []);
 
   useEffect(() => saveDesign(design), [design]);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -212,14 +206,23 @@ export default function App() {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  // Only the newest pick counts. Starting another track or preset stops the
+  // One sound at a time: starting the hero or the studio stops the other.
+  useEffect(() => {
+    const pauseOthers = (e: Event) => {
+      document.querySelectorAll('audio').forEach((audio) => audio !== e.target && audio.pause());
+    };
+    document.addEventListener('play', pauseOthers, true);
+    return () => document.removeEventListener('play', pauseOthers, true);
+  }, []);
+
+  // Only the newest pick counts. Starting another track or beat stops the
   // one being measured, so a slow upload never locks the file picker.
   const currentRun = useRef<AbortController | null>(null);
   const startRun = useCallback(() => {
     currentRun.current?.abort();
     const run = new AbortController();
     currentRun.current = run;
-    setPresetBusy(null);
+    setBeatBusy(null);
     setError(null);
     setLoading(true);
     return run;
@@ -246,33 +249,31 @@ export default function App() {
 
   const analyzeFile = useCallback((file: File) => measure(file, startRun(), false), [measure, startRun]);
 
-  // Presets: render the groove in the worker, analyze it like any upload,
-  // then open it in the studio and start playing.
-  const loadPreset = useCallback(
-    async (id: PresetId) => {
-      const spec = PRESETS.find((p) => p.id === id);
-      if (!spec) return;
+  // YeahMel's beats: fetch the preview, analyze it like any upload, then open
+  // it in the studio and start playing.
+  const loadBeat = useCallback(
+    async (beat: Beat) => {
       const run = startRun();
-      setPresetBusy(id);
+      setBeatBusy(beat);
       document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       try {
-        const { wav } = await renderPresetInWorker(id);
+        const file = await fetchBeat(beat, run.signal);
         if (run.signal.aborted) return;
-        await measure(new File([wav], `${spec.name}.wav`, { type: 'audio/wav' }), run, true);
+        await measure(file, run, true);
       } catch (err) {
         if (run.signal.aborted) return;
-        setError(err instanceof Error ? err.message : 'Could not load the preset.');
+        setError(err instanceof Error ? err.message : 'Could not load the beat.');
         setLoading(false);
       } finally {
-        if (!run.signal.aborted) setPresetBusy(null);
+        if (!run.signal.aborted) setBeatBusy(null);
       }
     },
     [measure, startRun]
   );
 
-  const launch = useCallback(() => void loadPreset('pulse-grid'), [loadPreset]);
+  const launch = useCallback(() => void loadBeat(HERO_BEAT), [loadBeat]);
 
-  // Start playback once a preset's audio is in place. Browsers that require
+  // Start playback once a beat's audio is in place. Browsers that require
   // a direct tap to play sound refuse silently; the play button still works.
   useEffect(() => {
     if (!audioUrl || !playWhenReady.current) return;
@@ -322,12 +323,12 @@ export default function App() {
   return (
     <div>
       <TopBar onLaunch={launch} report={visual} audioRef={audioRef} design={design} />
-      <Hero onLaunch={launch} busy={presetBusy !== null} design={design} mark={mark} />
-      <PresetStrip onPick={(id) => void loadPreset(id)} busyId={presetBusy} />
+      <Hero onLaunch={launch} busy={beatBusy !== null} design={design} />
+      <BeatList onPick={(beat) => void loadBeat(beat)} busy={beatBusy} design={design} />
 
       <section id="studio" className="mx-auto max-w-5xl scroll-mt-20 px-5 py-12">
       <h2 className="font-display-wide mb-2 text-[clamp(1.6rem,3vw,2.25rem)]">Studio</h2>
-      <p className="mb-5 max-w-prose text-[#c9b3e6]">Upload your own track, or pick a preset above. Everything below is measured from the audio.</p>
+      <p className="mb-5 max-w-prose text-[#c9b3e6]">Upload your own track, or pick a YeahMel beat above. Everything below is measured from the audio.</p>
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -356,8 +357,8 @@ export default function App() {
           >
             {loading ? 'Choose a different file' : 'Choose file'}
           </button>
-          <a href="#presets" className="flex items-center gap-2 rounded-lg border border-[#2e1a5c] px-4 py-2 hover:bg-[#1f0f45]">
-            <Music className="h-4 w-4" /> Try a preset
+          <a href="#beats" className="flex items-center gap-2 rounded-lg border border-[#2e1a5c] px-4 py-2 hover:bg-[#1f0f45]">
+            <Music className="h-4 w-4" /> Try a YeahMel beat
           </a>
         </div>
         <input ref={inputRef} type="file" accept={AUDIO_ACCEPT} className="hidden" onChange={onPick} />
@@ -386,7 +387,7 @@ export default function App() {
             </button>
           </div>
 
-          {audioUrl && <audio ref={audioRef} src={audioUrl} controls className="w-full" />}
+          {audioUrl && <audio ref={audioRef} src={audioUrl} />}
 
           {visual && audioFile && (
             <Visualizer
@@ -546,7 +547,7 @@ export default function App() {
             </div>
           </section>
 
-          {audioFile && !isNativeApp() && !PRESETS.some((p) => `${p.name}.wav` === audioFile.name) && (
+          {audioFile && !isNativeApp() && !isPreview(audioFile) && (
             <SongFeedback file={audioFile} onSeek={seek} />
           )}
         </main>
