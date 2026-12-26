@@ -77,6 +77,8 @@ const tx = TX[section] ?? 'rise';
       </div>
     </footer>
     <script src="../scripts/motion.ts"></script>
+    {/* Metricool visit stats (live builds only). Described in the privacy policy, seeingsounds/privacy/index.html, "Visit statistics on yeahmel.com". */}
+    {import.meta.env.PROD && <script is:inline>function loadScript(a){var b=document.getElementsByTagName("head")[0],c=document.createElement("script");c.type="text/javascript",c.src="https://tracker.metricool.com/resources/be.js",c.onreadystatechange=a,c.onload=a,b.appendChild(c)}loadScript(function(){beTracker.t({hash:"b7b0cfd7632b1fb83ece3d58e6f516d"})});</script>}
   </body>
 </html>
 
