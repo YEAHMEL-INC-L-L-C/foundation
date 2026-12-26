@@ -25,7 +25,7 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 * { box-sizing: border-box; min-width: 0; }
-html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); overflow-x: clip; } /* off-screen reveals must not widen phone pages */
 body {
   margin: 0;
   color: var(--ink);

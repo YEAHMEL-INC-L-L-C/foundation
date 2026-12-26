@@ -8,6 +8,7 @@ the same look as [Seeing Sounds](../seeingsounds/). It replaces the Wix site.
 | `src/pages/` | One file per page. |
 | `src/content/blog/` | Blog posts in Markdown. The file name is the URL (`/blog/<name>`). |
 | `src/data/site.ts` | Links, releases, beats, services and press, shared by every page. |
+| `src/data/store.ts` | The beat store at `/store`: beats, Payhip keys, Beat of the Week, free download and ad pixels. |
 | `src/components/Visualizer.astro` | The Seeing Sounds ring on the home page. |
 | `nginx.conf` | How Cloud Run serves the pages, and the redirects from old Wix addresses. |
 
